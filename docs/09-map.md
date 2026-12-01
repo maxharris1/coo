@@ -100,6 +100,31 @@ All as MapLibre layers or HTML markers, so they zoom with the map, except the cl
   switch to the night style and add a few `coo-twinkle` stars in the map's corners.
 
 
+## The ATC view
+
+`/atc` is a god view of the whole network for admins. It is a server page: a signed-in user who
+has no profile, or whose handle is not in `config/admins.json`, gets a 404. Nothing in the app
+links to it, it has the full-screen chrome with a map-coloured top and no tab bar, and
+`lastPage` never stores it.
+
+- **Data:** `GET /api/atc` (`docs/06-api.md`), polled every `config.game.atc.pollSeconds`
+  (15 s) and again when the tab becomes visible or the window gets focus. Hidden tabs do not
+  poll. Each poll adds markers for new lofts and birds and removes the ones that are gone.
+  There is no Realtime subscription.
+- **Map:** mounted through `mountMap` with `MapView`'s `MAP_STYLES`. It starts on the day style
+  and switches to the night style when the sun is down at the map's centre (`isDaylight`),
+  checked on each poll.
+- **Lofts:** every loft is `pin-loft.svg`, anchored at its foot, labelled with the handle for
+  screen readers. No pill.
+- **Birds:** every bird in the air is an 82 pt `<Bird>` in the `fly` pose, flipped when its
+  current leg heads west. A flight sits at `positionAt(plan, from, to, now + offsetMs)`. An odd
+  job sits at `positionAt` on `legAt(jobLegs(loft, dest, startedAt, endsAt), now + offsetMs)`.
+  Both move every animation frame from the local clock between polls.
+- **Camera:** on the first poll that has anything to show, the map fits every loft and bird
+  (48 pt padding, zoom 12 at most). After that it never refits and never follows a bird, so an
+  admin can pan and zoom freely.
+- **No route lines, pills, speech bubbles or clouds.**
+
 ## The illustrated look (proposed, not live)
 
 Fable's second pack (2026-11-23) turns the map into the look of the original mocks: green land,

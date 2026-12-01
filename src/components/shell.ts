@@ -15,6 +15,7 @@ export const FULL_SCREEN_FLOWS = [
   { flow: "TakeoffHome", pattern: /^\/sill\/[^/]+\/takeoff$/ },
   { flow: "Incident report", pattern: /^\/flights\/[^/]+\/incident$/ },
   { flow: "Report a bug", pattern: /^\/more\/report-bug$/ },
+  { flow: "ATC", pattern: /^\/atc$/ },
 ] as const;
 
 const COLOURED_TOPS = [
@@ -25,6 +26,7 @@ const COLOURED_TOPS = [
   { pattern: /^\/sill\/[^/]+\/takeoff$/, top: "sky" },
   { pattern: /^\/birds\/[^/]+$/, top: "sky" },
   { pattern: /^\/flights\/[^/]+$/, top: "map" },
+  { pattern: /^\/atc$/, top: "map" },
   { pattern: /^\/welcome\/install$/, top: "sky", fill: true },
   { pattern: /^\/welcome(\/(bird|loft))?$/, top: "sun", fill: true },
   {

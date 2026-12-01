@@ -28,14 +28,18 @@ describe("rememberPage", () => {
     expect(store.getItem(LAST_PAGE_KEY)).toBe(stored);
   });
 
-  it.each(["/more", "/more/report-bug", "/more/anything/else", "/more?x=1"])(
-    "leaves the earlier page in place on %s",
-    (path) => {
-      const store = fakeStorage({ [LAST_PAGE_KEY]: "/flights" });
-      rememberPage(path, store);
-      expect(store.getItem(LAST_PAGE_KEY)).toBe("/flights");
-    },
-  );
+  it.each([
+    "/more",
+    "/more/report-bug",
+    "/more/anything/else",
+    "/more?x=1",
+    "/atc",
+    "/atc?x=1",
+  ])("leaves the earlier page in place on %s", (path) => {
+    const store = fakeStorage({ [LAST_PAGE_KEY]: "/flights" });
+    rememberPage(path, store);
+    expect(store.getItem(LAST_PAGE_KEY)).toBe("/flights");
+  });
 
   it("still stores a page that only starts with the letters of more", () => {
     const store = fakeStorage();

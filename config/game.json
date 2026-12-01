@@ -270,5 +270,8 @@
   "takeoffMs": 1500,
   "sync": {
     "pollSeconds": 20
+  },
+  "atc": {
+    "pollSeconds": 15
   }
 }

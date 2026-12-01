@@ -69,7 +69,7 @@ export const ZOOM_BANDS: readonly { underMi: number; zoom: number }[] = [
 ];
 export const FAR_ZOOM = 4.5;
 
-const MAP_STYLES = {
+export const MAP_STYLES = {
   day: "https://tiles.openfreemap.org/styles/liberty",
   night: "/map/coo-night.style.json",
 } as const;
