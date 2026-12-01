@@ -29,13 +29,20 @@ notes. The rules below are requirements, each with a test in some ticket.
 3. **Friends see a roost or a city.** Per friend, `block` (the roost and its neighbourhood
    label) or `city` (the city centre and city name). Default `block`. The API applies this in
    one function, `endpointFor(viewer, subject)` in `lib/game/privacy.ts`; no other code reads
-   another person's coordinates.
+   another person's coordinates, except the admin view in item 7.
 4. **Non-friends see nothing.** Not a city, not a distance.
 5. **Flights reveal their endpoints** to the two people involved, and to a guest for a guest
    link. That is inherent: a bird drawn landing on a block shows the block.
 6. The roost grid is coarse on purpose. In a dense city one cell holds hundreds of homes; in
    the countryside it may hold one. The Loft step offers "Use my town centre instead" for
    anyone who prefers it, which stores the snapped city centre as their roost.
+7. **Admins see every roost, snapped.** The handles listed in `config/admins.json` may read
+   every profile's active roost (travel when it is on, else home) through `GET /api/atc`, and
+   only there. It returns the snapped point, the user id and the handle. It returns no label,
+   phone number or note, and it writes nothing to logs. The list holds handles, not secrets.
+   A handle is unique and chosen once at onboarding, so the gate is only as strong as that: if
+   an admin account were deleted, someone new could take the handle. Remove it from the list
+   before deleting that account.
 
 ## Notes
 
@@ -79,7 +86,10 @@ notes. The rules below are requirements, each with a test in some ticket.
 The server connects as the database owner, so row level security does not protect us from our
 own bugs. Therefore:
 
-- Every service function takes the acting user's id and every query filters by it.
+- Every service function takes the acting user's id and every query filters by it. The one
+  exception is `getAtc` (`GET /api/atc`), which reads every profile's roost. It checks
+  `isAdmin` in `src/server/admin.ts` before any query and answers `not_found` to everyone else
+  (Location, item 7).
 - "Not yours" and "does not exist" both return `not_found`.
 - Each endpoint has a test that calls it as a different user and expects `not_found` or `forbidden`.
 - Row level security is still enabled on every table with no browser policy, so the public key in
