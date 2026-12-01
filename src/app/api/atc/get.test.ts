@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import vectors from "../../../../reference/flight-engine/vectors.json";
+import { config } from "@/lib/config";
+import type { FlightPlan } from "@/lib/flight/engine";
 import { snap } from "@/lib/game/privacy";
 import type { OnboardedCaller, Profile } from "@/server/auth";
 import { AppError } from "@/server/errors";
@@ -8,14 +11,25 @@ import { log } from "@/server/log";
 import type { UserId } from "@/server/ports/auth";
 import { getAtc } from "@/server/services/atc/get";
 import { makeTestDeps, type TestDeps } from "@/test/deps";
+import { PLAN as DELAYED } from "@/test/fixtures/delayedFlight";
+import { insertFlyingDelivery } from "@/test/fixtures/flights";
+import { insertPlannedDelivery } from "@/test/fixtures/plannedFlight";
+import { insertWaitingVisit } from "@/test/fixtures/visits";
 import { geoClient } from "@/test/geoRoute";
+import { sendGuestFlight } from "@/test/guestFlight";
 import { seedWorld, type World } from "@/test/seedWorld";
 import { atcGet } from "./get";
+
+vi.mock("@/env", () => ({
+  getEnv: () => ({ LINK_TOKEN_PEPPER: "test-pepper" }),
+}));
 
 const ROUTE = readFileSync(join(__dirname, "route.ts"), "utf8");
 const PHONE = { max: "+15550000001", rosa: "+15550000003" };
 const NO_LOFT_ID = "00000000-0000-4000-8000-000000000009";
 const TRAVEL = { lat: 41.8781, lon: -87.6298 };
+const ROOSTING = vectors.vectors.find((v) => v.name === "chicago-overnight")!
+  .plan as FlightPlan;
 
 let deps: TestDeps;
 let world: World;
@@ -158,5 +172,356 @@ describe("getAtc", () => {
       constructor: AppError,
       code: "not_found",
     });
+  });
+});
+
+describe("GET /api/atc birds", () => {
+  type Point = { lat: number; lon: number };
+  const MAX_HOME = { lat: 40.73, lon: -73.9875 };
+  const PRIYA_HOME = { lat: 39.952, lon: -75.165 };
+  const ROSA_HOME = { lat: 40.708, lon: -73.9575 };
+  const DEST = { lat: 41.9484, lon: -87.6553 };
+  const HOUR = 60 * 60_000;
+  const [JOB, OTHER_JOB] = config.jobs.jobs;
+
+  const iso = (ms: number) => new Date(ms).toISOString();
+
+  async function addBird(ownerId: string, name: string): Promise<string> {
+    const [{ id }] = await deps.db.query<{ id: string }>(
+      `insert into birds (owner_id, name, speed_mph, focus, navigation,
+         care_at, last_fed_at, hatched_at)
+       values ($1, $2, $3, $4, $5, $6, $6, $6) returning id`,
+      [ownerId, name, 40, 3, 3, iso(deps.clock.now())],
+    );
+    return id;
+  }
+
+  async function addFlight(f: {
+    kind: "delivery" | "return";
+    birdId: string;
+    ownerId: string;
+    counterpartId: string | null;
+    guestLinkId?: string;
+    from: Point;
+    to: Point;
+    status: "scheduled" | "flying" | "landed";
+    plan: FlightPlan | null;
+  }): Promise<string> {
+    const now = deps.clock.now();
+    const [{ id }] = await deps.db.query<{ id: string }>(
+      `insert into flights (kind, bird_id, owner_id, counterpart_id, guest_link_id,
+         from_lat, from_lon, from_label, to_lat, to_lon, to_label,
+         status, release_at, arrive_at, plan, created_at)
+       values ($1, $2, $3, $4, $5, $6, $7, 'From', $8, $9, 'To', $10, $11, $12, $13, $11)
+       returning id`,
+      [
+        f.kind,
+        f.birdId,
+        f.ownerId,
+        f.counterpartId,
+        f.guestLinkId ?? null,
+        f.from.lat,
+        f.from.lon,
+        f.to.lat,
+        f.to.lon,
+        f.status,
+        iso(now),
+        f.plan ? iso(f.plan.arriveAtMs) : null,
+        f.plan ? JSON.stringify(f.plan) : null,
+      ],
+    );
+    return id;
+  }
+
+  async function addJob(j: {
+    userId: string;
+    birdId: string;
+    jobId: string;
+    status: "running" | "done";
+    dest: Point | null;
+  }): Promise<string> {
+    const now = deps.clock.now();
+    const [{ id }] = await deps.db.query<{ id: string }>(
+      `insert into jobs (user_id, bird_id, job_id, pay, started_at, ends_at, status,
+         dest_lat, dest_lon, dest_label)
+       values ($1, $2, $3, 1, $4, $5, $6, $7, $8, $9) returning id`,
+      [
+        j.userId,
+        j.birdId,
+        j.jobId,
+        iso(now),
+        iso(now + HOUR),
+        j.status,
+        j.dest?.lat ?? null,
+        j.dest?.lon ?? null,
+        j.dest ? "Wrigley" : null,
+      ],
+    );
+    return id;
+  }
+
+  it("lists every flying bird with a plan and every mapped running job", async () => {
+    await makeNetwork();
+    const now = deps.clock.now();
+    const guest = await sendGuestFlight(deps, world);
+    const [{ guest_link_id: guestLinkId }] = await deps.db.query<{
+      guest_link_id: string;
+    }>("select guest_link_id from flights where id = $1", [guest.flightId]);
+
+    const delivery = await insertPlannedDelivery(deps.db, world, now, {
+      from: world.rosa,
+      to: world.priya,
+    });
+    const back = await addFlight({
+      kind: "return",
+      birdId: world.priya.birds[0].id,
+      ownerId: world.priya.id,
+      counterpartId: world.rosa.id,
+      from: TRAVEL,
+      to: PRIYA_HOME,
+      status: "flying",
+      plan: DELAYED,
+    });
+    const guestBack = await addFlight({
+      kind: "return",
+      birdId: world.max.birds[1].id,
+      ownerId: world.max.id,
+      counterpartId: null,
+      guestLinkId,
+      from: ROSA_HOME,
+      to: MAX_HOME,
+      status: "flying",
+      plan: DELAYED,
+    });
+    const roosting = await addFlight({
+      kind: "delivery",
+      birdId: world.priya.birds[1].id,
+      ownerId: world.priya.id,
+      counterpartId: world.max.id,
+      from: PRIYA_HOME,
+      to: MAX_HOME,
+      status: "flying",
+      plan: ROOSTING,
+    });
+    const delayed = await addFlight({
+      kind: "delivery",
+      birdId: world.rosa.birds[1].id,
+      ownerId: world.rosa.id,
+      counterpartId: world.max.id,
+      from: ROSA_HOME,
+      to: MAX_HOME,
+      status: "flying",
+      plan: DELAYED,
+    });
+    const orphan = await addFlight({
+      kind: "delivery",
+      birdId: await addBird(world.max.id, "Orphan"),
+      ownerId: world.max.id,
+      counterpartId: null,
+      from: MAX_HOME,
+      to: PRIYA_HOME,
+      status: "flying",
+      plan: DELAYED,
+    });
+    const jobBird = await addBird(world.rosa.id, "Worker");
+    const job = await addJob({
+      userId: world.rosa.id,
+      birdId: jobBird,
+      jobId: JOB.id,
+      status: "running",
+      dest: DEST,
+    });
+
+    const omitted = [
+      await addFlight({
+        kind: "delivery",
+        birdId: await addBird(world.max.id, "Later"),
+        ownerId: world.max.id,
+        counterpartId: world.priya.id,
+        from: MAX_HOME,
+        to: PRIYA_HOME,
+        status: "scheduled",
+        plan: null,
+      }),
+      await addFlight({
+        kind: "delivery",
+        birdId: world.priya.birds[0].id,
+        ownerId: world.priya.id,
+        counterpartId: world.max.id,
+        from: PRIYA_HOME,
+        to: MAX_HOME,
+        status: "landed",
+        plan: DELAYED,
+      }),
+      (
+        await insertWaitingVisit(deps.db, world, now, {
+          birdId: await addBird(world.max.id, "Guest"),
+        })
+      ).flightId,
+      (
+        await insertFlyingDelivery(deps.db, world, now, {
+          birdId: await addBird(world.max.id, "Planless"),
+        })
+      ).flightId,
+      await addJob({
+        userId: world.rosa.id,
+        birdId: await addBird(world.rosa.id, "Errand"),
+        jobId: OTHER_JOB.id,
+        status: "running",
+        dest: null,
+      }),
+      await addJob({
+        userId: world.rosa.id,
+        birdId: jobBird,
+        jobId: JOB.id,
+        status: "done",
+        dest: DEST,
+      }),
+      await addJob({
+        userId: NO_LOFT_ID,
+        birdId: await addBird(NO_LOFT_ID, "Stray"),
+        jobId: JOB.id,
+        status: "running",
+        dest: DEST,
+      }),
+    ];
+    const [stored] = await deps.db.query<{ plan: FlightPlan }>(
+      "select plan from flights where id = $1",
+      [delivery.flightId],
+    );
+
+    const jar = await jarOf("max");
+    const spies = [
+      ...(["log", "info", "warn", "error", "debug"] as const).map((level) =>
+        vi.spyOn(console, level),
+      ),
+      ...(["info", "warn", "error"] as const).map((level) =>
+        vi.spyOn(log, level),
+      ),
+    ];
+
+    const { status, json } = await client().get({}, jar);
+
+    expect(status).toBe(200);
+    const flightIds = [
+      delivery.flightId,
+      back,
+      guest.flightId,
+      guestBack,
+      roosting,
+      delayed,
+      orphan,
+    ].sort();
+    expect(json.birds.map((b: { id: string }) => b.id)).toEqual([
+      ...flightIds,
+      job,
+    ]);
+    for (const id of omitted)
+      expect(json.birds.map((b: { id: string }) => b.id)).not.toContain(id);
+
+    const byId = new Map<string, Record<string, unknown>>(
+      json.birds.map((b: { id: string }) => [b.id, b]),
+    );
+    expect(byId.get(delivery.flightId)).toEqual({
+      kind: "flight",
+      id: delivery.flightId,
+      leg: "delivery",
+      bird: {
+        id: world.rosa.birds[0].id,
+        name: "Lou",
+        look: config.game.start.looks[0],
+        gear: [],
+      },
+      from: snap(ROSA_HOME.lat, ROSA_HOME.lon),
+      to: snap(PRIYA_HOME.lat, PRIYA_HOME.lon),
+      plan: stored.plan,
+      arriveAt: delivery.arriveAtMs,
+      sender: "rosa",
+      receiver: "priya",
+    });
+    expect(byId.get(job)).toEqual({
+      kind: "job",
+      id: job,
+      bird: { id: jobBird, name: "Worker", look: "gerald", gear: [] },
+      loft: snap(TRAVEL.lat, TRAVEL.lon),
+      dest: snap(DEST.lat, DEST.lon),
+      startedAt: now,
+      endsAt: now + HOUR,
+      owner: "rosa",
+    });
+    const parties = (id: string) => {
+      const b = byId.get(id)!;
+      return { leg: b.leg, sender: b.sender, receiver: b.receiver };
+    };
+    expect(parties(back)).toEqual({
+      leg: "return",
+      sender: "rosa",
+      receiver: "priya",
+    });
+    expect(parties(guest.flightId)).toEqual({
+      leg: "delivery",
+      sender: "max_8714",
+      receiver: "Sam",
+    });
+    expect(byId.get(guest.flightId)!.arriveAt).toBe(guest.arriveAt);
+    expect(byId.get(guest.flightId)!.plan).toMatchObject({
+      arriveAtMs: guest.arriveAt,
+    });
+    expect(parties(guestBack)).toEqual({
+      leg: "return",
+      sender: "Sam",
+      receiver: "max_8714",
+    });
+    expect(parties(orphan)).toEqual({
+      leg: "delivery",
+      sender: "max_8714",
+      receiver: null,
+    });
+    expect(byId.get(roosting)!.plan).toEqual(ROOSTING);
+    expect(ROOSTING.segments.map((s) => s.kind)).toContain("roost");
+    expect(byId.get(delayed)!.plan).toEqual(DELAYED);
+    expect(DELAYED.segments.map((s) => s.kind)).toContain("delay");
+
+    for (const p of points(json)) expect(snap(p.lat, p.lon)).toEqual(p);
+    expect(
+      keys(json).filter((k) =>
+        [
+          "phone",
+          "phoneLast4",
+          "note",
+          "noteId",
+          "body",
+          "input",
+          "label",
+          "hasNote",
+        ].includes(k),
+      ),
+    ).toEqual([]);
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("takes arriveAt from the plan when a flying flight has no arrive_at", async () => {
+    await makeNetwork();
+    const delivery = await insertPlannedDelivery(
+      deps.db,
+      world,
+      deps.clock.now(),
+      { from: world.rosa, to: world.priya },
+    );
+    await deps.db.query("update flights set arrive_at = null where id = $1", [
+      delivery.flightId,
+    ]);
+
+    const { status, json } = await client().get({}, await jarOf("max"));
+
+    expect(status).toBe(200);
+    expect(json.birds).toEqual([
+      expect.objectContaining({
+        id: delivery.flightId,
+        arriveAt: delivery.arriveAtMs,
+        sender: "rosa",
+        receiver: "priya",
+      }),
+    ]);
   });
 });
