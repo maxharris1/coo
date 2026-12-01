@@ -1,0 +1,26 @@
+.atc {
+  position: fixed;
+  inset: var(--coo-offline-banner, 0px) 0 0 0;
+  background: var(--coo-paper);
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+.error {
+  position: absolute;
+  top: calc(var(--coo-gutter) + env(safe-area-inset-top, 0px));
+  left: var(--coo-gutter);
+  right: var(--coo-gutter);
+  margin: 0 auto;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--coo-gutter));
+  padding: 4px 10px;
+  background: var(--coo-card);
+  border: 2px solid var(--coo-ink);
+  border-radius: var(--coo-radius-pill);
+  color: var(--coo-ink);
+  font: 900 12px var(--coo-font-body);
+}

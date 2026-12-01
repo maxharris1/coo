@@ -5,7 +5,12 @@ export function rememberPage(
   store: Pick<Storage, "setItem">,
 ): void {
   const pathname = path.split(/[?#]/, 1)[0];
-  if (pathname === "/more" || pathname.startsWith("/more/")) return;
+  if (
+    pathname === "/atc" ||
+    pathname === "/more" ||
+    pathname.startsWith("/more/")
+  )
+    return;
   store.setItem(LAST_PAGE_KEY, pathname);
 }
 

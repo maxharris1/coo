@@ -10,6 +10,7 @@ describe("topFor", () => {
     ["/sill/v1/takeoff", "sky"],
     ["/birds/b1", "sky"],
     ["/flights/f1", "map"],
+    ["/atc", "map"],
     ["/welcome/install", "sky"],
     ["/welcome", "sun"],
     ["/welcome/bird", "sun"],
@@ -82,6 +83,10 @@ describe("canvasFor", () => {
 describe("chromeFor", () => {
   it("gives the Report a bug screen the full-screen chrome", () => {
     expect(chromeFor("/more/report-bug")).toBe("full");
+  });
+
+  it("gives /atc the full-screen chrome with no tab bar", () => {
+    expect(chromeFor("/atc")).toBe("full");
   });
 
   it("keeps the tab bar on /more itself", () => {
