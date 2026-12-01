@@ -274,6 +274,14 @@ describe("onboard: bird names with invisible characters are invalid", () => {
     ["a variation selector after a space", "Pip \ufe0f"],
     ["a joiner between letters and an emoji", "Pip\u200d\u{1F426}"],
     [
+      "a joiner after an unassigned pictographic code point",
+      "\u{1FC00}\u200d\u{1F426}",
+    ],
+    [
+      "a joiner before an unassigned pictographic code point",
+      "\u{1F426}\u200d\u{1FC00}",
+    ],
+    [
       "a subdivision flag missing its cancel tag",
       "Pip \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}",
     ],

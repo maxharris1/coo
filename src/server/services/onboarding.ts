@@ -50,7 +50,7 @@ const ATTACHED = new RegExp(
     String.raw`(?<=\p{Emoji})[\uFE0E\uFE0F]`,
     String.raw`(?<=[^\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\p{White_Space}])[\u180B-\u180D\u180F\uFE00-\uFE0D]`,
     String.raw`(?<=\p{Ideographic})[\u{E0100}-\u{E01EF}]`,
-    String.raw`(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}]\uFE0F?)\u200D(?=\p{Extended_Pictographic})`,
+    String.raw`(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}]\uFE0F?)(?<!\p{Cn}\uFE0F?)\u200D(?=\p{Extended_Pictographic})(?!\p{Cn})`,
     String.raw`(?<=\u{1F3F4})[\u{E0020}-\u{E007E}]+\u{E007F}`,
   ].join("|"),
   "gu",
