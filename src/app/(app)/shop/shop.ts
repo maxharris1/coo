@@ -79,7 +79,13 @@ const gearLabel = (): OwnedLabel => "Unlocked";
 const loftLabel = (itemId: string): OwnedLabel =>
   LOFT_LABELS[itemId] ?? "On the roof";
 
-const priced = (price: number, affordable: boolean, toGo: number): RowAction =>
+export type PricedAction = Exclude<RowAction, { kind: "owned" }>;
+
+export const priced = (
+  price: number,
+  affordable: boolean,
+  toGo: number,
+): PricedAction =>
   affordable ? { kind: "buy", price } : { kind: "short", price, toGo };
 
 const row = (
@@ -127,6 +133,8 @@ export function shopRows(shop: Shop): ShopRows {
     ],
   };
 }
+
+export const toGoLine = (toGo: number) => `${toGo} to go`;
 
 export function confirmLine({ name, action }: BuyRow): string {
   return `Buy the ${name.toLowerCase()} for ${action.price} seeds?`;

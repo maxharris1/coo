@@ -10,6 +10,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SyncPayload } from "@/components/sync";
+import { SyncContext } from "@/components/SyncProvider";
+import { ToastContext } from "@/components/Toasts";
 import { config } from "@/lib/config";
 import { EspressoSheet } from "./EspressoSheet";
 import { LoftScene, useReducedMotion } from "./LoftScene";
@@ -752,7 +754,20 @@ describe("the espresso cart opens the espresso sheet (#1046 ac-2)", () => {
     vi.unstubAllGlobals();
   });
 
-  type Props = { onCart?: () => void; onClose?: () => void; held?: number };
+  type Props = {
+    onCart?: () => void;
+    onClose?: () => void;
+    held?: number;
+    seeds?: number;
+  };
+  const markup = (node: ReactNode) =>
+    renderToStaticMarkup(
+      <SyncContext.Provider
+        value={{ data: null, error: null, offsetMs: 0, refresh: () => {} }}
+      >
+        <ToastContext.Provider value={() => {}}>{node}</ToastContext.Provider>
+      </SyncContext.Provider>,
+    );
   const find = (node: ReactNode, type: unknown) => {
     const walk = (n: ReactNode): ReactElement<Props> | undefined => {
       if (!isValidElement<Props & { children?: ReactNode }>(n)) return;
@@ -800,13 +815,14 @@ describe("the espresso cart opens the espresso sheet (#1046 ac-2)", () => {
     await act(async () => onCart?.());
     const sheet = find(top(), EspressoSheet);
     expect(sheet?.props.held).toBe(2);
-    const html = renderToStaticMarkup(top());
+    expect(sheet?.props.seeds).toBe(240);
+    const html = markup(top());
     expect(html).toMatch(/role="dialog"/);
     expect(html).toContain(">You hold 2 shots<");
 
     await act(async () => sheet?.props.onClose?.());
     expect(find(top(), EspressoSheet)).toBeUndefined();
-    expect(renderToStaticMarkup(top())).not.toMatch(/role="dialog"/);
+    expect(markup(top())).not.toMatch(/role="dialog"/);
   });
 
   it("draws the cart button only when the cart is owned", () => {
