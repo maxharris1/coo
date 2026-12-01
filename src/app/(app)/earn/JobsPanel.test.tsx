@@ -22,6 +22,7 @@ import {
   sendJob,
   tradeAndReload,
 } from "./JobsPanel";
+import { BirdPicker } from "./BirdPicker";
 
 type Bird = SyncPayload["birds"][number];
 
@@ -33,6 +34,8 @@ const bird = (over: Partial<Bird>): Bird =>
     busyKind: null,
     busyUntil: null,
     jobId: null,
+    look: "gerald",
+    gear: [],
     ...over,
   }) as Bird;
 
@@ -65,6 +68,9 @@ const list = (props: Partial<Parameters<typeof JobsList>[0]> = {}) => (
     nowMs={NOW}
     sending={false}
     onSend={() => {}}
+    picking={null}
+    onPick={() => {}}
+    onUnpick={() => {}}
     {...props}
   />
 );
@@ -77,13 +83,27 @@ const buttons = (markup: string) =>
 
 function clickables(node: ReactNode): ReactElement<{
   children?: ReactNode;
-  onClick?: () => void;
+  onClick?: (e?: { currentTarget: unknown }) => void;
 }>[] {
-  if (!isValidElement<{ children?: ReactNode; onClick?: () => void }>(node))
+  if (
+    !isValidElement<{
+      children?: ReactNode;
+      onClick?: (e?: { currentTarget: unknown }) => void;
+    }>(node)
+  )
     return [];
   const own = node.props.onClick ? [node] : [];
   return [...own, ...Children.toArray(node.props.children).flatMap(clickables)];
 }
+
+const pickerIn = (node: ReactElement<{ children?: ReactNode }>) => {
+  const picker = Children.toArray(node.props.children).find(
+    (child): child is ReactElement<Parameters<typeof BirdPicker>[0]> =>
+      isValidElement(child) && child.type === BirdPicker,
+  );
+  if (!picker) throw new Error("no BirdPicker in the list");
+  return picker;
+};
 
 const tree = (props: Partial<Parameters<typeof JobsList>[0]> = {}) =>
   JobsList({
@@ -93,6 +113,9 @@ const tree = (props: Partial<Parameters<typeof JobsList>[0]> = {}) =>
     nowMs: NOW,
     sending: false,
     onSend: () => {},
+    picking: null,
+    onPick: () => {},
+    onUnpick: () => {},
     ...props,
   });
 
@@ -111,7 +134,7 @@ describe("JobsPanel offers (ac-1)", () => {
     expect(markup).toContain("40 minutes, pays 15 seeds");
   });
 
-  it("names the first home bird on each Send button", () => {
+  it("says Send a bird on every offer when two birds are home", () => {
     const markup = html({
       birds: [
         bird({ id: "b-ada", name: "Ada", status: "flying" }),
@@ -122,9 +145,110 @@ describe("JobsPanel offers (ac-1)", () => {
     const sends = buttons(markup);
     expect(sends).toHaveLength(2);
     for (const b of sends) {
-      expect(b).toContain("Send Gerald");
+      expect(b).toMatch(/>Send a bird<\/button>$/);
       expect(b).not.toContain("disabled");
     }
+  });
+
+  it("opens the picker for that offer instead of sending when two are home", () => {
+    const onSend = vi.fn();
+    const onPick = vi.fn();
+    const [, second] = clickables(
+      tree({
+        birds: [bird({}), bird({ id: "b-pip", name: "Pip" })],
+        onSend,
+        onPick,
+      }),
+    );
+    const opener = { tagName: "BUTTON" };
+    second.props.onClick?.({ currentTarget: opener });
+    expect(onPick).toHaveBeenCalledWith({ offerId: "job-cat", opener });
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("draws no picker until Send a bird is tapped", () => {
+    const markup = html({
+      birds: [bird({}), bird({ id: "b-pip", name: "Pip" })],
+    });
+    expect(markup).not.toContain('role="dialog"');
+  });
+
+  it("lists only the home birds in the open picker, each with avatar and name", () => {
+    const markup = html({
+      birds: [
+        bird({ id: "b-gerald", name: "Gerald" }),
+        bird({ id: "b-brenda", name: "Brenda", look: "brenda" }),
+        bird({ id: "b-ada", name: "Ada", status: "flying" }),
+        bird({ id: "b-kev", name: "Kev", status: "busy", busyKind: "job" }),
+      ],
+      picking: { offerId: "job-cat", opener: null },
+    });
+    expect(markup).toMatch(/<div[^>]*role="dialog"[^>]*aria-modal="true"/);
+    const dialog = markup.slice(markup.indexOf('role="dialog"'));
+    expect(dialog.match(/<svg/g)).toHaveLength(2);
+    expect(dialog).toContain(">Gerald<");
+    expect(dialog).toContain(">Brenda<");
+    expect(dialog).not.toContain(">Ada<");
+    expect(dialog).not.toContain(">Kev<");
+  });
+
+  it("sends the picked offer with the chosen bird, telling two Pips apart", () => {
+    const onSend = vi.fn();
+    const onUnpick = vi.fn();
+    const picker = pickerIn(
+      tree({
+        birds: [
+          bird({ id: "b-pip-1", name: "Pip" }),
+          bird({ id: "b-pip-2", name: "Pip", look: "brenda" }),
+        ],
+        onSend,
+        onUnpick,
+        picking: { offerId: "job-cat", opener: null },
+      }),
+    );
+    expect(picker.props.birds.map((b) => b.id)).toEqual(["b-pip-1", "b-pip-2"]);
+    const labels = [
+      ...renderToStaticMarkup(picker).matchAll(/aria-label="(Pip[^"]*)"/g),
+    ].map((m) => m[1]);
+    expect(labels).toHaveLength(2);
+    expect(labels[0]).not.toBe(labels[1]);
+
+    picker.props.onChoose("b-pip-2");
+    expect(onUnpick).toHaveBeenCalledOnce();
+    expect(onSend).toHaveBeenCalledWith("job-cat", "b-pip-2");
+  });
+
+  it("closes the picker without sending", () => {
+    const onSend = vi.fn();
+    const onUnpick = vi.fn();
+    pickerIn(
+      tree({
+        birds: [bird({}), bird({ id: "b-pip", name: "Pip" })],
+        onSend,
+        onUnpick,
+        picking: { offerId: "job-cat", opener: null },
+      }),
+    ).props.onClose();
+    expect(onUnpick).toHaveBeenCalledOnce();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("names the only home bird when the others are busy or flying", () => {
+    const onSend = vi.fn();
+    const onPick = vi.fn();
+    const birds = [
+      bird({ id: "b-ada", name: "Ada", status: "flying" }),
+      bird({ id: "b-kev", name: "Kev", status: "busy", busyKind: "job" }),
+      bird({ id: "b-pip", name: "Pip" }),
+    ];
+    for (const b of buttons(html({ birds }))) {
+      expect(b).toMatch(/>Send Pip<\/button>$/);
+      expect(b).not.toContain("disabled");
+    }
+    const [, second] = clickables(tree({ birds, onSend, onPick }));
+    second.props.onClick?.({ currentTarget: {} });
+    expect(onSend).toHaveBeenCalledWith("job-cat", "b-pip");
+    expect(onPick).not.toHaveBeenCalled();
   });
 
   it("sends the offer's id with the home bird's id", () => {
@@ -135,7 +259,7 @@ describe("JobsPanel offers (ac-1)", () => {
         onSend,
       }),
     );
-    second.props.onClick?.();
+    second.props.onClick?.({ currentTarget: {} });
     expect(onSend).toHaveBeenCalledWith("job-cat", "b-pip");
   });
 
@@ -148,6 +272,20 @@ describe("JobsPanel offers (ac-1)", () => {
   it("disables Send with a reason when today's jobs are used up", () => {
     const markup = html({ jobs: { ...JOBS, leftToday: 0 } });
     for (const b of buttons(markup)) expect(b).toContain("disabled");
+    expect(markup).toContain("That&#x27;s all the odd jobs for today.");
+  });
+
+  it("keeps Send a bird disabled with the reason when today's jobs are used up and two are home", () => {
+    const markup = html({
+      jobs: { ...JOBS, leftToday: 0 },
+      birds: [bird({}), bird({ id: "b-pip", name: "Pip" })],
+    });
+    const sends = buttons(markup);
+    expect(sends).toHaveLength(2);
+    for (const b of sends) {
+      expect(b).toContain("disabled");
+      expect(b).toContain(">Send a bird<");
+    }
     expect(markup).toContain("That&#x27;s all the odd jobs for today.");
   });
 

@@ -254,13 +254,25 @@ describe("/earn page lifecycle", () => {
     const markup = renderToStaticMarkup(
       <JobsList
         jobs={jobs}
-        birds={
-          [{ id: "b-pip", name: "Pip", status: "home" }] as SyncPayload["birds"]
-        }
+        birds={[
+          {
+            id: "b-pip",
+            name: "Pip",
+            status: "home",
+            busyKind: null,
+            busyUntil: null,
+            jobId: null,
+            look: "gerald",
+            gear: [],
+          },
+        ]}
         timeZone="UTC"
         nowMs={0}
         sending={false}
         onSend={() => {}}
+        picking={null}
+        onPick={() => {}}
+        onUnpick={() => {}}
       />,
     );
     expect(markup).toMatch(/<button[^>]*disabled[^>]*>Send Pip<\/button>/);
@@ -458,9 +470,7 @@ describe("/earn page lifecycle", () => {
     await act(async () =>
       root.render(
         page(
-          syncWith([
-            { ...pip, status: "busy", busyKind: "job", busyUntil: 1 },
-          ]),
+          syncWith([{ ...pip, status: "busy", busyKind: "job", busyUntil: 1 }]),
         ),
       ),
     );

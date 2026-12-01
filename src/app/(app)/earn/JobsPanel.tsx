@@ -8,13 +8,23 @@ import type { SyncPayload } from "@/components/sync";
 import { useToast } from "@/components/Toasts";
 import { fuzzyWhen } from "@/lib/format";
 import type { Earn } from "@/server/services/earn";
+import { BirdPicker } from "./BirdPicker";
 import { startJob, tradeFound, type Result, type Started } from "./earn";
 import styles from "./Earn.module.css";
 
 type Bird = Pick<
   SyncPayload["birds"][number],
-  "id" | "name" | "status" | "busyKind" | "busyUntil" | "jobId"
+  | "id"
+  | "name"
+  | "status"
+  | "busyKind"
+  | "busyUntil"
+  | "jobId"
+  | "look"
+  | "gear"
 >;
+
+export type Picking = { offerId: string; opener: HTMLElement | null };
 
 export type RunningJob = {
   birdId: string;
@@ -123,6 +133,9 @@ export function JobsList({
   nowMs,
   sending,
   onSend,
+  picking,
+  onPick,
+  onUnpick,
 }: {
   jobs: Earn["jobs"];
   birds: Bird[];
@@ -130,12 +143,16 @@ export function JobsList({
   nowMs: number;
   sending: boolean;
   onSend: (jobId: string, birdId: string) => void;
+  picking: Picking | null;
+  onPick: (picking: Picking) => void;
+  onUnpick: () => void;
 }) {
-  const sender = birds.find((b) => b.status === "home");
+  const home = birds.filter((b) => b.status === "home");
+  const [only] = home;
   const reason =
     jobs.leftToday === 0
       ? "That's all the odd jobs for today."
-      : sender
+      : only
         ? null
         : "No bird is home right now.";
   return (
@@ -177,13 +194,32 @@ export function JobsList({
             type="button"
             className={styles.send}
             disabled={sending || reason !== null}
-            onClick={() => sender && onSend(offer.id, sender.id)}
+            onClick={(e) =>
+              home.length === 1
+                ? onSend(offer.id, only.id)
+                : onPick({ offerId: offer.id, opener: e.currentTarget })
+            }
           >
-            {sender ? `Send ${sender.name}` : "Send"}
+            {home.length === 0
+              ? "Send"
+              : home.length === 1
+                ? `Send ${only.name}`
+                : "Send a bird"}
           </button>
         </div>
       ))}
       {reason && <p className={styles.jobsReason}>{reason}</p>}
+      {picking && (
+        <BirdPicker
+          birds={home}
+          opener={picking.opener}
+          onChoose={(birdId) => {
+            onUnpick();
+            onSend(picking.offerId, birdId);
+          }}
+          onClose={onUnpick}
+        />
+      )}
     </section>
   );
 }
@@ -201,6 +237,7 @@ export function JobsPanel({
   const toast = useToast();
   const router = useRouter();
   const [sending, setSending] = useState(false);
+  const [picking, setPicking] = useState<Picking | null>(null);
   const onSend = (jobId: string, birdId: string) => {
     setSending(true);
     void sendJob(jobId, birdId, startJob, refresh, onChanged, toast, (path) =>
@@ -224,6 +261,9 @@ export function JobsPanel({
         nowMs={data?.serverNow ?? 0}
         sending={sending}
         onSend={onSend}
+        picking={picking}
+        onPick={setPicking}
+        onUnpick={() => setPicking(null)}
       />
       <FoundList
         found={found}
