@@ -121,7 +121,8 @@ credit sits just above the card (the tracker CSS sets the same 28 pt bottom on t
 controls, so the lift never stacks). The camera keeps a 40 pt row above the card clear (the
 24 pt credit, its 8 pt margin and some air): the route fit leaves it empty, and a bird that
 flies into it counts as at the edge, so the camera follows it out. The credit, open or folded,
-never covers the bird or a pin that way, except on a map shorter than its insets (see Camera),
+never covers the bird or a pin that way, except on a map short enough that its insets give
+way (see Camera),
 and the destination pin never sits flush on the card. On the tracker and the job tracker the
 map ends above the tab bar and the card overlaps only its bottom 28 pt (the map's
 `margin-bottom: -28px`, `CARD_OVERLAP_PX` in `useMapInsets.ts`), whatever the card's height, so
@@ -317,9 +318,9 @@ job map reuses the same map, pins and bird marker as a flight, with two legs ins
   top and bottom give way in proportion, so the route always keeps a third of the map's height.
 - Then follow: every 5 seconds, if the bird is nearer than 20% of the view to an edge, ease the
   map so the bird is centred a little behind its direction of travel: up to 60 pt, capped on
-  each axis to the room left in the padded clear area (less 8 pt), so on a short map the bird
-  still lands inside it, clear of the edge check, and is not eased again every 5 seconds. Tall
-  maps keep the full 60 pt.
+  each axis to the room left inside the edge check's band (the padded clear area, at least 20%
+  in from each edge), less 8 pt, so on a short map the bird still lands inside it and is not
+  eased again every 5 seconds. Tall maps keep the full 60 pt.
 - Default zoom by distance still to fly: under 1 mile → 16; under 5 → 14; under 30 → 11;
   under 150 → 8; under 600 → 6; otherwise 4.5. Ease between them as the bird gets closer, so a
   long flight ends at street level on the friend's block.
