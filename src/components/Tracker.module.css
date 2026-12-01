@@ -37,6 +37,12 @@
   }
 }
 
+/*
+ * The card overlaps the map's bottom 28px (CARD_OVERLAP_PX in useMapInsets.ts),
+ * and the credit and bottom controls sit just above it. MapView sets the same
+ * bottom from its controlsBottom prop (CARD_OVERLAP_PX here); both set one
+ * property to the same 28px, so the lift never stacks.
+ */
 .map :global(.maplibregl-ctrl-bottom-right),
 .map :global(.maplibregl-ctrl-bottom-left) {
   bottom: 28px;
