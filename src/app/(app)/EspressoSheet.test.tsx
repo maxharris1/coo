@@ -9,8 +9,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { config } from "@/lib/config";
 import { EspressoSheet } from "./EspressoSheet";
-import type { Purchase } from "./shop/shop";
+import { ConfirmBuy } from "./shop/ConfirmBuy";
 import { CupIcon } from "./shop/CupIcon";
+import type { Purchase } from "./shop/shop";
 
 const shot = config.game.consumables.find((c) => c.id === "espresso")!;
 
@@ -73,7 +74,31 @@ const tree = (onClose = vi.fn()) => {
   return { node: out as ReactNode, onClose };
 };
 
-const mounted = (onClose = vi.fn()) => {
+const control = (disabled = false) => ({ focus: vi.fn(), disabled });
+
+type Control = ReturnType<typeof control>;
+
+const box = (items: Control[]) => ({
+  querySelectorAll: () => items,
+  contains: (n: unknown) => items.includes(n as never),
+});
+
+const confirming: Purchase = {
+  kind: "confirming",
+  row: {
+    itemId: "espresso",
+    name: shot.name,
+    effect: shot.effect,
+    held: 2,
+    action: { kind: "buy", price: shot.price },
+  },
+};
+
+const mounted = (
+  onClose = vi.fn(),
+  items = [control(), control()],
+  confirm: ReturnType<typeof box> | null = null,
+) => {
   const opener = { focus: vi.fn() };
   vi.stubGlobal(
     "document",
@@ -81,10 +106,10 @@ const mounted = (onClose = vi.fn()) => {
   );
   vi.stubGlobal("window", new EventTarget());
   const { node } = tree(onClose);
-  const items = [{ focus: vi.fn() }, { focus: vi.fn() }];
   const dialog = {
     focus: vi.fn(),
     querySelectorAll: () => items,
+    querySelector: () => confirm,
     contains: (n: unknown) => n === dialog || items.includes(n as never),
   };
   const ref = find(node, (el) => el.props.role === "dialog")?.props.ref;
@@ -300,6 +325,17 @@ describe("focus in the espresso sheet (#1046 ac-3)", () => {
     expect(items[1].focus).toHaveBeenCalledOnce();
   });
 
+  it("skips a disabled Buy, so Tab from the sheet reaches Close (#1047 ac-2)", () => {
+    const [buy, close] = [control(true), control()];
+    const { dialog } = mounted(vi.fn(), [buy, close]);
+    fire("keydown", dialog, "Tab");
+    expect(close.focus).toHaveBeenCalledOnce();
+    fire("keydown", close, "Tab");
+    fire("keydown", close, "Tab", true);
+    expect(close.focus).toHaveBeenCalledTimes(3);
+    expect(buy.focus).not.toHaveBeenCalled();
+  });
+
   it("pulls focus back when something outside the sheet takes it", () => {
     const { dialog, items } = mounted();
     dialog.focus.mockClear();
@@ -345,5 +381,87 @@ describe("focus in the espresso sheet (#1046 ac-3)", () => {
     window.dispatchEvent(new Event("focus"));
     expect(onClose).not.toHaveBeenCalled();
     expect(dialog.focus).not.toHaveBeenCalled();
+  });
+});
+
+describe("focus in the buy confirmation (#1047 ac-1)", () => {
+  const refs = (node: ReactNode) => ({
+    buy: find(node, (el) =>
+      Boolean(el.props["aria-label"]?.startsWith(`Buy ${shot.name} for`)),
+    )?.props.ref as unknown as { current: unknown },
+    confirm: find(node, (el) => el.type === ConfirmBuy)?.props.ref as
+      ((el: unknown) => (() => void) | undefined) | undefined,
+  });
+
+  it("keeps Tab and Shift+Tab inside the confirmation while it is open", () => {
+    const answers = [control(), control()];
+    const [buy, close] = [control(), control()];
+    mounted(vi.fn(), [buy, close, ...answers], box(answers));
+    fire("keydown", buy, "Tab");
+    expect(answers[0]!.focus).toHaveBeenCalledOnce();
+    fire("keydown", answers[1], "Tab");
+    expect(answers[0]!.focus).toHaveBeenCalledTimes(2);
+    fire("keydown", answers[0], "Tab", true);
+    expect(answers[1]!.focus).toHaveBeenCalledOnce();
+    expect(close.focus).not.toHaveBeenCalled();
+  });
+
+  it("pulls focus off the covered sheet controls back into the confirmation", () => {
+    const answers = [control(), control()];
+    const close = control();
+    mounted(vi.fn(), [control(), close, ...answers], box(answers));
+    fire("focusin", answers[1]);
+    fire("focusin", close);
+    expect(answers[1]!.focus).toHaveBeenCalledOnce();
+  });
+
+  it("hands focus to the confirmation, then back to Buy when it closes", async () => {
+    env.start = confirming;
+    const { node } = mounted();
+    const buy = control();
+    const answers = [control(), control()];
+    const { buy: buyRef, confirm } = refs(node);
+    buyRef.current = buy;
+    const closed = confirm?.(box(answers));
+    expect(answers[0]!.focus).toHaveBeenCalledOnce();
+    closed?.();
+    await Promise.resolve();
+    expect(buy.focus).toHaveBeenCalledOnce();
+  });
+
+  it("sends focus to the sheet when Buy is disabled after the confirmation closes", async () => {
+    env.start = confirming;
+    const { node, dialog } = mounted();
+    const buy = control(true);
+    const { buy: buyRef, confirm } = refs(node);
+    buyRef.current = buy;
+    const closed = confirm?.(box([control(), control()]));
+    dialog.focus.mockClear();
+    closed?.();
+    await Promise.resolve();
+    expect(buy.focus).not.toHaveBeenCalled();
+    expect(dialog.focus).toHaveBeenCalledOnce();
+  });
+
+  it("leaves focus with the opener when the whole sheet closes under the confirmation", async () => {
+    env.start = confirming;
+    const { node, opener, cleanup } = mounted();
+    const { buy: buyRef, confirm } = refs(node);
+    const buy = control();
+    buyRef.current = buy;
+    const closed = confirm?.(box([control(), control()]));
+    cleanup?.();
+    closed?.();
+    await Promise.resolve();
+    expect(opener.focus).toHaveBeenCalledOnce();
+    expect(buy.focus).not.toHaveBeenCalled();
+  });
+
+  it("dismisses an open confirmation once synced seeds fall short, so Buy it cannot post (#1047 ac-2)", () => {
+    env.start = confirming;
+    const out = html(2, shot.price - 1);
+    expect(out).not.toContain("Buy it");
+    expect(buyButton(out)).toContain(">1 to go</button>");
+    expect(buyButton(out)).toContain("disabled");
   });
 });

@@ -19,6 +19,11 @@ const { name, effect, price } = shot;
 
 const FOCUSABLE = "button, a[href], [tabindex]:not([tabindex='-1'])";
 
+const focusables = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (c) => !(c as HTMLButtonElement).disabled,
+  );
+
 export function EspressoSheet({
   seeds,
   held,
@@ -35,6 +40,10 @@ export function EspressoSheet({
   const [burst, setBurst] = useState(0);
   const row = shotRow(seeds, held);
   const { action } = row;
+  if (state.kind === "confirming" && action.kind !== "buy")
+    dispatch({ type: "cancel" });
+  const sheet = useRef<HTMLDivElement | null>(null);
+  const buyButton = useRef<HTMLButtonElement>(null);
   const close = useRef(onClose);
   useLayoutEffect(() => {
     close.current = onClose;
@@ -52,16 +61,29 @@ export function EspressoSheet({
     dispatch({ type: "settled" });
   };
 
+  const mountConfirm = useCallback((box: HTMLDivElement) => {
+    focusables(box)[0]?.focus();
+    return () =>
+      queueMicrotask(() => {
+        const to = sheet.current;
+        if (!to) return;
+        const buy = buyButton.current;
+        (buy && !buy.disabled ? buy : to).focus();
+      });
+  }, []);
+
   const mountDialog = useCallback((el: HTMLDivElement) => {
     const opener = document.activeElement as HTMLElement | null;
+    sheet.current = el;
     el.focus();
+    const top = () => el.querySelector<HTMLElement>("[role='dialog']") ?? el;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
         close.current();
       } else if (e.key === "Tab") {
         e.preventDefault();
-        const items = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)];
+        const items = focusables(top());
         const at = items.indexOf(e.target as HTMLElement);
         items
           .at(e.shiftKey ? Math.max(at, 0) - 1 : (at + 1) % items.length)
@@ -71,10 +93,10 @@ export function EspressoSheet({
     let last: HTMLElement = el;
     let check: ReturnType<typeof setTimeout> | undefined;
     const contain = () => {
-      if (!el.contains(document.activeElement)) last.focus();
+      if (!top().contains(document.activeElement)) last.focus();
     };
     const onFocusIn = (e: FocusEvent) => {
-      if (el.contains(e.target as Node)) last = e.target as HTMLElement;
+      if (top().contains(e.target as Node)) last = e.target as HTMLElement;
       else last.focus();
     };
     const onFocusOut = () => {
@@ -91,6 +113,7 @@ export function EspressoSheet({
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("focusout", onFocusOut);
       window.removeEventListener("focus", contain);
+      sheet.current = null;
       opener?.focus();
     };
   }, []);
@@ -129,6 +152,7 @@ export function EspressoSheet({
         <div className={styles.buyAt}>
           {action.kind === "buy" ? (
             <button
+              ref={buyButton}
               type="button"
               aria-label={`Buy ${name} for ${price} seeds`}
               className={styles.buy}
@@ -138,6 +162,7 @@ export function EspressoSheet({
             </button>
           ) : (
             <button
+              ref={buyButton}
               type="button"
               disabled
               aria-label={`Buy ${name}, ${toGoLine(action.toGo)}`}
@@ -153,6 +178,7 @@ export function EspressoSheet({
         </button>
         {state.kind !== "idle" && (
           <ConfirmBuy
+            ref={mountConfirm}
             row={state.row}
             busy={state.kind === "buying"}
             onConfirm={() => void onConfirm()}

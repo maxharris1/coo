@@ -1,13 +1,15 @@
-import { useId } from "react";
+import { type Ref, useId } from "react";
 import { confirmLine, type BuyRow } from "./shop";
 import styles from "./ConfirmBuy.module.css";
 
 export function ConfirmBuy({
+  ref,
   row,
   busy,
   onConfirm,
   onCancel,
 }: {
+  ref?: Ref<HTMLDivElement>;
   row: BuyRow;
   busy: boolean;
   onConfirm: () => void;
@@ -18,6 +20,7 @@ export function ConfirmBuy({
     <>
       <div aria-hidden="true" className={styles.scrim} />
       <div
+        ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
