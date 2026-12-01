@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MapViewProps } from "@/components/MapView";
+import { CARD_OVERLAP_PX } from "@/components/useMapInsets";
 import { parseFake } from "./fakeFlight";
 import DevMapPage from "./page";
 
@@ -41,8 +42,11 @@ describe("/dev/map?flight=1", () => {
     expect(map.to).toMatchObject({ lat: 39.9526, lon: -75.1652 });
     expect(map.loftLabel).toBe("Your loft");
     expect(map.sillLabel).toBe("Priya, Philadelphia");
-    expect(map.bottomPadding).toBe(260);
-    expect(map.controlsBottom, "the credit clears the card").toBe(260);
+    expect(map.bottomPadding).toBe(CARD_OVERLAP_PX);
+    expect(map.controlsBottom, "the credit clears the card").toBe(
+      CARD_OVERLAP_PX,
+    );
+    expect(map.findBelowHeader, "Find clears the header").toBe(true);
     expect(map.night).toBe(false);
     expect(map.bubbleLines).toEqual([
       "Flew over New Brunswick. Nobody waved.",

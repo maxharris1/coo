@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Bird, type GearId, type Look } from "@/components/Bird";
 import { MapView, type MapViewProps } from "@/components/MapView";
-import { useMapInsets } from "@/components/useMapInsets";
+import { CARD_OVERLAP_PX, useMapInsets } from "@/components/useMapInsets";
 import { isDaylight, positionAt } from "@/lib/flight/engine";
 import { fuzzyWhen } from "@/lib/format";
 import { type JobLegs, jobLegs, legAt } from "@/lib/game/jobDest";
@@ -34,8 +34,8 @@ export type JobTrackerView =
 
 const HEADLINES = { out: "On an odd job", back: "Heading home" } as const;
 const YOUR_LOFT = "Your loft";
-/** Until the card and header are measured. */
-const INSETS = { top: 80, bottom: 200 };
+/** The header until it is measured, and the card's overlap. */
+const INSETS = { top: 80, bottom: CARD_OVERLAP_PX };
 
 export function jobView(
   job: JobView,
@@ -111,7 +111,7 @@ export function JobTracker({
     [job],
   );
   const view = jobView(job, legs, nowMs, timeZone);
-  const { cardRef, headerRef, insets } = useMapInsets(INSETS);
+  const { headerRef, insets } = useMapInsets(INSETS);
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now() + offsetMs), 1000);
@@ -131,7 +131,7 @@ export function JobTracker({
   }
 
   const card = (
-    <div ref={cardRef} className={styles.card}>
+    <div className={styles.card}>
       <div className={styles.who}>
         <Avatar job={job} />
         <div className={styles.words}>
@@ -158,6 +158,7 @@ export function JobTracker({
           topPadding={insets.top}
           bottomPadding={insets.bottom}
           controlsBottom={insets.bottom}
+          findBelowHeader
         />
       </div>
       <header ref={headerRef} className={styles.top}>

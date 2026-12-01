@@ -80,6 +80,7 @@ export type MapViewProps = {
   state?: BirdState;
   preview?: boolean;
   bubbleLines?: readonly string[];
+  findBelowHeader?: boolean;
 };
 
 export const ZOOM_BANDS: readonly { underMi: number; zoom: number }[] = [
@@ -341,6 +342,27 @@ function swapStyle(
 
 type Insets = { top: number; bottom: number };
 
+// The share of the map's height the camera always keeps for the route.
+const CAMERA_ROOM = 1 / 3;
+
+/**
+ * The camera's top and bottom padding on a map `height` px tall. On a short
+ * map (a tracker on a phone on its side) the header and the card's row can
+ * claim more than the map is tall, and MapLibre fits nothing into that. Then
+ * both give way in proportion, so the route keeps a third of the map. With no
+ * height to go on, the clear area stands.
+ */
+export function cameraInsets(clear: Insets, height: number): Insets {
+  const most = height * (1 - CAMERA_ROOM);
+  const sum = clear.top + clear.bottom;
+  if (!(height > 0) || sum <= most) return clear;
+  const k = most / sum;
+  return {
+    top: Math.floor(clear.top * k),
+    bottom: Math.floor(clear.bottom * k),
+  };
+}
+
 /** Near an edge of the part of the map the header and card leave clear. */
 export function nearEdge(
   map: Pick<MapLibreMap, "project" | "getContainer">,
@@ -356,6 +378,15 @@ export function nearEdge(
     y > Math.min(h * (1 - EDGE_MARGIN), h - clear.bottom)
   );
 }
+
+export const findButtonStyle = (belowHeader = false): CSSProperties => ({
+  position: "absolute",
+  top: belowHeader
+    ? "calc(var(--coo-gutter) + env(safe-area-inset-top, 0px) + var(--coo-touch) + 8px)"
+    : 16,
+  right: 16,
+  maxWidth: "calc(100% - 32px)",
+});
 
 export function MapView({
   flightId,
@@ -376,6 +407,7 @@ export function MapView({
   state = "flying",
   preview = false,
   bubbleLines = NO_LINES,
+  findBelowHeader,
 }: MapViewProps) {
   const container = useRef<HTMLDivElement>(null);
   const birdEl = useRef<HTMLDivElement>(null);
@@ -514,17 +546,19 @@ export function MapView({
           top: insetsRef.current.top,
           bottom: insetsRef.current.bottom + CREDIT_ROW_PX,
         });
-        const fitPadding = () =>
+        // The clear area as the camera uses it, on a map `h` px tall.
+        const cameraArea = (h: number) => cameraInsets(clearArea(), h);
+        const fitPadding = (h: number) =>
           preview
             ? PREVIEW_PADDING
-            : { ...clearArea(), left: SIDE_PADDING, right: SIDE_PADDING };
+            : { ...cameraArea(h), left: SIDE_PADDING, right: SIDE_PADDING };
         mounted = mountMap(
           lib,
           el,
           {
             style: loaded.style,
             bounds,
-            fitBoundsOptions: { padding: fitPadding() },
+            fitBoundsOptions: { padding: fitPadding(el.clientHeight) },
             ...(preview && { interactive: false }),
             minZoom: 3,
             maxZoom: 17,
@@ -839,13 +873,14 @@ export function MapView({
         const follow = (always: boolean) => {
           const p = where();
           if (preview || !followRef.current) return;
-          if (!always && !nearEdge(m, p, clearArea())) return;
+          const area = cameraArea(m.getContainer().clientHeight);
+          if (!always && !nearEdge(m, p, area)) return;
           followed = true;
           m.easeTo({
             center: [p.lon, p.lat],
             zoom: zoomForDistance(distanceMi * (1 - p.frac)),
             offset: [-Math.sin(bearing) * LEAD_PX, Math.cos(bearing) * LEAD_PX],
-            padding: { ...clearArea(), left: 0, right: 0 },
+            padding: { ...area, left: 0, right: 0 },
             duration: 1500,
           });
         };
@@ -854,7 +889,10 @@ export function MapView({
         recentre.current = () => follow(true);
         refit.current = () => {
           if (followed || !followRef.current) return;
-          m.fitBounds(bounds, { padding: fitPadding(), duration: 300 });
+          m.fitBounds(bounds, {
+            padding: fitPadding(m.getContainer().clientHeight),
+            duration: 300,
+          });
         };
 
         const stopFollowing = (e: { originalEvent?: unknown }) => {
@@ -1031,12 +1069,7 @@ export function MapView({
           type="button"
           onClick={findBird}
           className="coo-truncate"
-          style={{
-            position: "absolute",
-            top: 16,
-            right: 16,
-            maxWidth: "calc(100% - 32px)",
-          }}
+          style={findButtonStyle(findBelowHeader)}
         >
           Find {bird.name}
         </button>

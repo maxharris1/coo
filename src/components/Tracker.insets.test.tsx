@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeFlight, fakeNow, parseFake } from "@/app/dev/map/fakeFlight";
+import { readRepoFile } from "@/test/cssModules";
 import { find, renderWithEffects, resetFakes } from "@/test/fakeMapLibre";
 import { MapView } from "./MapView";
 import { Tracker } from "./Tracker";
-import { PIN_ROOM_PX, insetsOf } from "./useMapInsets";
+import { CARD_OVERLAP_PX, PIN_ROOM_PX, insetsOf } from "./useMapInsets";
 
 vi.mock("react", async (importOriginal) =>
   (await import("@/test/fakeMapLibre")).fakeReact(
@@ -47,38 +48,51 @@ describe("the tracker keeps its map clear of the card and header", () => {
     units: "mi" as const,
   };
 
-  it("passes the measured card height as camera padding and credit lift", () => {
+  it("passes the measured header and the card's overlap as camera padding and credit lift", () => {
     vi.setSystemTime(fakeNow(params));
     let tree = renderWithEffects(Tracker, props);
     expect(find(tree, MapView)?.props, "before measuring").toMatchObject({
       topPadding: 80,
-      bottomPadding: 260,
-      controlsBottom: 260,
+      bottomPadding: CARD_OVERLAP_PX,
+      controlsBottom: CARD_OVERLAP_PX,
+      findBelowHeader: true,
     });
-    const [card, header] = observed;
-    expect(observed, "card and header observed").toHaveLength(2);
-    Object.assign(card, { offsetTop: 431, offsetHeight: 329 });
+    const [header] = observed;
+    expect(observed, "only the header is observed").toHaveLength(1);
     Object.assign(header, { offsetTop: 16, offsetHeight: 44 });
     onResize();
     tree = renderWithEffects(Tracker, props);
     expect(find(tree, MapView)?.props).toMatchObject({
       topPadding: 16 + 44 + PIN_ROOM_PX,
-      bottomPadding: 329,
-      controlsBottom: 329,
+      bottomPadding: CARD_OVERLAP_PX,
+      controlsBottom: CARD_OVERLAP_PX,
     });
   });
 
   it("falls back until a measurement arrives", () => {
-    const fallback = { top: 80, bottom: 260 };
-    expect(
-      insetsOf({ offsetTop: 0, offsetHeight: 0 }, null, fallback),
-    ).toEqual(fallback);
-    expect(
-      insetsOf(
-        { offsetTop: 0, offsetHeight: 304.4 },
-        { offsetTop: 12, offsetHeight: 40 },
-        fallback,
-      ),
-    ).toEqual({ top: 12 + 40 + PIN_ROOM_PX, bottom: 304 });
+    const fallback = { top: 80, bottom: CARD_OVERLAP_PX };
+    expect(insetsOf(null, fallback)).toEqual(fallback);
+    expect(insetsOf({ offsetTop: 0, offsetHeight: 0 }, fallback)).toEqual(
+      fallback,
+    );
+    expect(insetsOf({ offsetTop: 12, offsetHeight: 40.4 }, fallback)).toEqual({
+      top: 12 + 40 + PIN_ROOM_PX,
+      bottom: CARD_OVERLAP_PX,
+    });
+  });
+
+  it.each([
+    "src/components/Tracker.module.css",
+    "src/app/(app)/jobs/[id]/JobTracker.module.css",
+  ])("overlaps the map by the card's inset in %s", (sheet) => {
+    const css = readRepoFile(sheet);
+    const map = css.match(/\n\.map \{([^}]*)\}/)?.[1] ?? "";
+    expect(map).toContain(`margin-bottom: -${CARD_OVERLAP_PX}px;`);
+    const lifts = [
+      ...css.matchAll(/maplibregl-ctrl-bottom[^{]*\{([^}]*)\}/g),
+    ].map(([, body]) => body.trim());
+    expect(lifts, "the same lift MapView's controlsBottom gives").toEqual([
+      `bottom: ${CARD_OVERLAP_PX}px;`,
+    ]);
   });
 });

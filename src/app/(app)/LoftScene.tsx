@@ -1,14 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Bird, type GearId, type Look } from "@/components/Bird";
 import type { SyncPayload } from "@/components/sync";
 import { config } from "@/lib/config";
 import { describeLoft, loftRooms, ROOM_LINK, type Room } from "./flockRows";
 import { LoftArt, type LoftItem, type LoftRoom } from "./loftArt";
-import { gestureAnimation, startLoftIdle, type Gesture } from "./loftIdle";
+import {
+  gestureAnimation,
+  startLoftIdle,
+  type Gesture,
+  type LoftIdle,
+} from "./loftIdle";
 import { birdBox, loftLayout, type Box } from "./loftLayout";
+import type { LoftTime } from "./loftTime";
 import styles from "./LoftScene.module.css";
 
 type FlockBird = SyncPayload["birds"][number];
@@ -47,6 +53,13 @@ function subscribeReducedMotion(onChange: () => void) {
 const prefersReducedMotion = () =>
   globalThis.matchMedia?.(REDUCE).matches ?? false;
 
+export const useReducedMotion = () =>
+  useSyncExternalStore(
+    subscribeReducedMotion,
+    prefersReducedMotion,
+    prefersReducedMotion,
+  );
+
 function subscribeVisibility(onChange: () => void) {
   document.addEventListener("visibilitychange", onChange);
   return () => document.removeEventListener("visibilitychange", onChange);
@@ -66,37 +79,53 @@ export const awakeIds = (rooms: readonly Room[]): string[] =>
     room.kind === "home" && !room.asleep ? [room.bird.id] : [],
   );
 
-export function useLoftMotion(awake: readonly string[]): LoftMotion {
-  const reduced = useSyncExternalStore(
-    subscribeReducedMotion,
-    prefersReducedMotion,
-    prefersReducedMotion,
+export const sceneRooms = (
+  birds: readonly FlockBird[],
+  perches: number,
+  egg: { status: string } | null,
+  time: LoftTime,
+): Room[] => {
+  const rooms = loftRooms(birds, perches, egg);
+  if (!config.loft.times[time].birdsAsleep) return rooms;
+  return rooms.map((room) =>
+    room.kind === "home" ? { ...room, asleep: true } : room,
   );
+};
+
+export function useLoftMotion(awake: readonly string[]): LoftMotion {
+  const reduced = useReducedMotion();
   const [gestures, setGestures] = useState<Record<string, Gesture>>({});
   const paused = useSyncExternalStore(
     subscribeVisibility,
     tabHidden,
     serverTabHidden,
   );
+  const idle = useRef<LoftIdle | null>(null);
   const key = awake.join(" ");
 
-  useEffect(
-    () =>
-      startLoftIdle({
-        birdIds: key ? key.split(" ") : [],
-        reducedMotion: reduced,
-        doc: document,
-        onGesture: (id, gesture) =>
-          setGestures((all) => {
-            const next = { ...all };
-            if (gesture) next[id] = gesture;
-            else delete next[id];
-            return next;
-          }),
-        onPause: () => {},
-      }),
-    [key, reduced],
-  );
+  useEffect(() => {
+    const run = startLoftIdle({
+      reducedMotion: reduced,
+      doc: document,
+      onGesture: (id, gesture) =>
+        setGestures((all) => {
+          const next = { ...all };
+          if (gesture) next[id] = gesture;
+          else delete next[id];
+          return next;
+        }),
+      onPause: () => {},
+    });
+    idle.current = run;
+    return () => {
+      run.stop();
+      idle.current = null;
+    };
+  }, [reduced]);
+
+  useEffect(() => {
+    idle.current?.setBirds(key ? key.split(" ") : []);
+  }, [key, reduced]);
 
   return { reduced, paused, gestures };
 }
@@ -107,12 +136,14 @@ function HomeBird({
   box,
   room,
   motion,
+  filter,
 }: {
   bird: FlockBird;
   asleep: boolean;
   box: Box;
   room: number;
   motion: LoftMotion;
+  filter: string;
 }) {
   const gesture =
     motion.reduced || asleep ? undefined : motion.gestures[bird.id];
@@ -120,6 +151,7 @@ function HomeBird({
     <g
       data-room={room}
       transform={`translate(${box.x} ${box.y}) scale(${box.w / BIRD_SIZE})`}
+      style={filter === "none" ? undefined : { filter }}
     >
       <g
         data-idle={gesture}
@@ -175,13 +207,16 @@ export function LoftSceneView({
   perches,
   items,
   motion,
+  time,
 }: {
   rooms: readonly Room[];
   perches: number;
   items: readonly LoftItem[];
   motion: LoftMotion;
+  time: LoftTime;
 }) {
   const layout = loftLayout(perches);
+  const { birdFilter } = config.loft.times[time];
 
   return (
     <div className={styles.loft} data-paused={motion.paused ? "" : undefined}>
@@ -189,7 +224,8 @@ export function LoftSceneView({
         perches={perches}
         rooms={rooms.map((room) => ROOM_ART[room.kind](room as never))}
         items={items}
-        label={describeLoft(rooms)}
+        time={time}
+        label={describeLoft(rooms, time)}
       />
       <svg
         className={styles.birds}
@@ -207,6 +243,7 @@ export function LoftSceneView({
                 box={birdBox(layout.rooms[i])}
                 room={i}
                 motion={motion}
+                filter={birdFilter}
               />
             ),
         )}
@@ -240,13 +277,15 @@ export function LoftScene({
   perches,
   egg,
   items,
+  time,
 }: {
   birds: readonly FlockBird[];
   perches: number;
   egg: { status: string } | null;
   items: readonly LoftItem[];
+  time: LoftTime;
 }) {
-  const rooms = loftRooms(birds, perches, egg);
+  const rooms = sceneRooms(birds, perches, egg, time);
   const motion = useLoftMotion(awakeIds(rooms));
   return (
     <LoftSceneView
@@ -254,6 +293,7 @@ export function LoftScene({
       perches={perches}
       items={items}
       motion={motion}
+      time={time}
     />
   );
 }

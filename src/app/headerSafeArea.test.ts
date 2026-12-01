@@ -48,13 +48,11 @@ function bleedingHero(screen: string, file: string, box: string, pad = box) {
 }
 
 function mapTracker(screen: string, file: string): Row {
-  const bleed = [BODY, at(file, "tracker", "margin-top")];
   return {
     screen,
     file,
-    bleed,
-    chain: [...bleed, at(file, "top", "top")],
-    tracker: at(file, "tracker", "height"),
+    chain: [at(file, "tracker", "top"), at(file, "top", "top")],
+    tracker: at(file, "tracker", "bottom"),
   };
 }
 
@@ -119,6 +117,19 @@ const ROWS: Row[] = [
     "app/(app)/welcome/install/page.module.css",
     "page",
   ),
+  {
+    screen: "Settings install guide",
+    file: "app/(app)/settings/Settings.module.css",
+    bleed: [
+      at("app/(app)/settings/Settings.module.css", "guide", "padding"),
+      at("app/(app)/welcome/install/page.module.css", "page", "margin-top"),
+    ],
+    chain: [
+      at("app/(app)/settings/Settings.module.css", "guide", "padding"),
+      at("app/(app)/welcome/install/page.module.css", "page", "margin-top"),
+      at("app/(app)/welcome/install/page.module.css", "page", "padding"),
+    ],
+  },
   bleedingHero("Sign-in and join", "app/(public)/auth.module.css", "page"),
   bleedingHero("Guest link", "app/(public)/b/[slug]/Guest.module.css", "page"),
   bleedingHero(
@@ -137,7 +148,10 @@ const ROWS: Row[] = [
   {
     screen: "Flights title and filter chips",
     file: "app/(app)/flights/Flights.module.css",
-    chain: [BODY, at("app/(app)/flights/Flights.module.css", "screen", "padding")],
+    chain: [
+      BODY,
+      at("app/(app)/flights/Flights.module.css", "screen", "padding"),
+    ],
   },
   {
     screen: "Friends back button and title",
@@ -217,7 +231,7 @@ describe.each(CASES.filter((row) => row.tracker))(
     it("keeps the header inside the map", () => {
       const island = { top: ISLAND, bottom: 0, height: row.height };
       expect(controlTop(row, island)).toBeLessThan(
-        sum(row.bleed!, island) + top(row.tracker!, island),
+        island.height - top(row.tracker!, island),
       );
     });
   },

@@ -26,6 +26,7 @@ import { STOCK_STYLE } from "./mapStyle";
 import {
   FAR_ZOOM,
   MapView,
+  cameraInsets,
   cloudFade,
   cloudScale,
   dotsStart,
@@ -389,6 +390,33 @@ describe("the tracker map without preview stays as it was (#901 ac-1)", () => {
     expect(bottom - 300, "room for the 24 px credit, its margin and air").toBe(
       40,
     );
+  });
+
+  it("gives the route a third of a map shorter than its header and card", async () => {
+    // A tracker on a phone on its side: a 120 px map under a measured header
+    // (112 px with a pin's room) and the card's 28 px overlap plus the credit's
+    // row. Unclamped, that is 180 px of padding, and MapLibre fits nothing.
+    nextMap.height = 120;
+    const p = props({ topPadding: 80, bottomPadding: 28, controlsBottom: 28 });
+    const { map } = await mounted(p);
+    renderWithEffects(MapView, { ...p, topPadding: 112 });
+    const [fit] = map.fitted;
+    const { top, bottom } = (
+      fit.options as { padding: { top: number; bottom: number } }
+    ).padding;
+    expect(
+      120 - top - bottom,
+      "room left for the route",
+    ).toBeGreaterThanOrEqual(40);
+    expect(top / bottom, "the header keeps its share").toBeCloseTo(112 / 68, 1);
+  });
+
+  it("leaves the clear area alone when it fits, and with no height to go on", () => {
+    const clear = { top: 112, bottom: 68 };
+    expect(cameraInsets(clear, 800)).toEqual(clear);
+    expect(cameraInsets(clear, 270)).toEqual(clear);
+    expect(cameraInsets(clear, 0)).toEqual(clear);
+    expect(cameraInsets(clear, 200)).toEqual({ top: 82, bottom: 50 });
   });
 
   it("counts a bird in the credit's row as at the edge, so the camera follows it", () => {

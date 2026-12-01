@@ -13,7 +13,7 @@ General rules for every screen are in `AGENTS.md` under "Definition of done for 
   Loft `/`, Flights `/flights`, the round Send button `/send`, Sill `/sill`, Seeds `/shop`.
   The Sill tab shows a dot when a bird is waiting. The tab bar is hidden on full-screen flows:
   Compose, Forecast, Takeoff, Reply, TakeoffHome, Landed, incident report, onboarding.
-- The tab bar is 84 px plus the home-indicator inset (`env(safe-area-inset-bottom)`), and it paints over that band. The shell pads every tab page at the bottom by 96 px plus the same inset (`--coo-tabs-pad`), so the last row scrolls clear of the bar, and pages add no spacer of their own. The shell's minimum height is the screen less the top and bottom insets, so a short page fills the screen without a scrollbar.
+- The tab bar is an 84 px band plus the home-indicator inset below it (`max(env(safe-area-inset-bottom), 34px)`), and it paints over that inset. The shell pads every tab page at the bottom by 96 px plus the same inset (`--coo-tabs-pad`), so the last row scrolls clear of the bar, and pages add no spacer of their own. The bar stays pinned to the bottom of the viewport while a tab page scrolls, in Safari and in the installed app. The icons and the Send button stay still when iOS collapses or expands its toolbar and when a page overscrolls (rubber-band) at the top or bottom. They sit at one offset from the screen bottom for any inset from 0 to 34 px, and the band keeps its 84 px height. Screenshots of a tall Flights and a tall Loft page, mid-scroll and at the bottom, are in `docs/screenshots/1029/`. It is centred with auto margins, not a transform, and no shell ancestor has a transform, filter, containment or scroller, because any of those lets iOS carry a fixed bar up with the page. The shell's minimum height is the screen less the top and bottom insets, so a short page fills the screen without a scrollbar.
 - On a wide screen (600 px and up, tablets and desktop) the app is a centred 430 px column on the paper colour. Below that it fills the screen width.
 - Headers: a back arrow where the mock shows one, the title in the display font, the seed
   balance pill where the mock shows it.
@@ -32,7 +32,9 @@ avatar, name, one status line, a status chip (Ready, Flying, Resting, Scheduled,
 job) or a "Feed me" button when hungry; "n of m perches"; a link to the post office (More).
 Rows tap to the bird's page. The loft scene at the top of the screen is one yellow house on a
 rooftop, drawn as `docs/17-loft-scene.md` specifies; that document has the sizes, colours, times
-of day and motion. Every owned perch is a room on the front of the house, three rooms to a floor,
+of day and motion. The loft scene follows the sun: it shows sunrise, day, sunset, dusk or night
+from the sun at the user's loft, as [`docs/17-loft-scene.md` section 5](17-loft-scene.md#5-times-of-day)
+describes. Every owned perch is a room on the front of the house, three rooms to a floor,
 filled bottom-left first. Three perches make one floor; at four or five perches a second floor
 two rooms wide sits on top, which makes the house taller. Bird `i` in flock order owns room `i`,
 so a new hatchling never moves anyone. An awake home bird (napping and bathing count as home) sits
@@ -253,10 +255,12 @@ every owned piece the same way. Unowned items show their price and link to the s
 save on tap.
 
 ### Shop (`/shop`)
-As drawn: balance, "More ways" → Earn, gear list (owned items say "Unlocked"), loft items,
-the next perch with "n to go" when short, and the Espresso shot (25 seeds, "One night of
-flying") under "For the loft" with "{n} owned" beside its effect, "0 owned" when the player holds
-none. It stays buyable after each buy. Buying asks once: "Buy the rain hat for 180 seeds?"
+As drawn: balance, "More ways" → Earn, gear list (owned items say "Unlocked"), then "For the
+loft": the rooftop birdbath, flower boxes, weathervane and espresso cart in that order, the
+next perch with "n to go" when short, and the Espresso shot (25 seeds, "One night of flying")
+with "{n} owned" beside its effect, "0 owned" when the player holds none. The shot stays
+buyable after each buy. An owned birdbath says "In the loft". An owned flower box, weathervane
+or espresso cart says "On the roof". Buying asks once: "Buy the rain hat for 180 seeds?"
 Buying gear the flock already unlocked is refused with "You already unlocked that." and costs
 nothing.
 

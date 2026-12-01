@@ -6,9 +6,11 @@ import {
   declaration,
   type Env,
   GUTTER,
+  optionalDeclaration,
   px,
   read,
   type Ref,
+  tabControls,
   tokens,
 } from "../app/safeArea.testkit";
 import { chromeFor } from "./shell";
@@ -46,7 +48,9 @@ function shell(env: Env) {
   const bodyPadding = tokens(
     declaration(at("app/globals.css", "body", "padding")),
   );
-  const barHeight = value(at(BAR, "bar", "height"), env);
+  const barHeight =
+    value(at(BAR, "band", "height"), env) +
+    value(at(BAR, "bar", "padding-bottom"), env);
   return {
     bodyMin: value(at("app/globals.css", "body", "min-height"), env),
     bodyTop: px(bodyPadding[0], env),
@@ -178,7 +182,60 @@ function routes(dir = APP, prefix = ""): string[] {
   });
 }
 
+const VOID = new Set(["br", "hr", "img", "input", "link", "meta"]);
+function depth(markup: string) {
+  let open = 0;
+  for (const [, close, tag, selfClose] of markup.matchAll(
+    /<(\/?)([a-z][\w-]*)[^>]*?(\/?)>/g,
+  )) {
+    if (selfClose || VOID.has(tag)) continue;
+    open += close ? -1 : 1;
+  }
+  return open;
+}
+
 const TAB_ROUTES = routes().filter((path) => chromeFor(path) === "tabs");
+
+const TOOLBAR_COLLAPSE = [0, 50, 83];
+
+describe("the shell while the browser toolbar collapses", () => {
+  describe.each(VIEWPORTS)("on $name", ({ height }) => {
+    describe.each(INSETS)("with a %ipx home indicator", (bottom) => {
+      it.each(TOOLBAR_COLLAPSE)(
+        "keeps its size and the bar's top when the viewport grows by %ipx",
+        (grow) => {
+          const stable: Env = { top: STATUS_BAR, bottom, height };
+          expect(shell({ ...stable, dvh: height + grow })).toEqual(
+            shell(stable),
+          );
+        },
+      );
+
+      it.each(TOOLBAR_COLLAPSE)(
+        "keeps the icons and Send at one offset from the viewport bottom when the viewport grows by %ipx",
+        (grow) => {
+          const fromBottom = (env: Env) => {
+            const { viewport, iconTop, sendTop } = tabControls(env);
+            return [iconTop - viewport, sendTop - viewport];
+          };
+          const stable: Env = { top: STATUS_BAR, bottom, height };
+          expect(fromBottom({ ...stable, dvh: height + grow })).toEqual(
+            fromBottom(stable),
+          );
+        },
+      );
+    });
+  });
+
+  it.each([
+    ["app/globals.css", "body"],
+    [SHELL, "column"],
+  ])("%s .%s sizes to the small viewport", (file, rule) => {
+    const min = declaration(at(file, rule, "min-height"));
+    expect(min).toContain("svh");
+    expect(min).not.toContain("dvh");
+  });
+});
 
 describe("every tab page", () => {
   it("covers the tab routes", () => {
@@ -203,6 +260,21 @@ describe("every tab page", () => {
     );
     expect(html).toMatch(/<div class="[^"]*withTabs[^"]*"><i>page<\/i><\/div>/);
   });
+
+  it.each(TAB_ROUTES)(
+    "%s renders the tab bar outside the scrolling page",
+    (path) => {
+      nav.path = path;
+      const html = renderToStaticMarkup(
+        <AppLayout>
+          <i>page</i>
+        </AppLayout>,
+      );
+      const navAt = html.indexOf("<nav");
+      expect(navAt).toBeGreaterThan(html.indexOf("<i>page</i></div>"));
+      expect(depth(html.slice(0, navAt))).toBe(0);
+    },
+  );
 
   describe.each(VIEWPORTS)("on $name", ({ height }) => {
     describe.each(INSETS)("with a %ipx home indicator", (bottom) => {
@@ -239,5 +311,61 @@ describe("every tab page", () => {
         /(padding|margin)(-bottom)?:[^;]*(96px|84px|--coo-tabs-pad)/,
       );
     }
+  });
+});
+
+const SHORT_VIEWPORTS = [
+  { name: "390x844", width: 390, height: 844, top: STATUS_BAR, bottom: 34 },
+  { name: "440x956", width: 440, height: 956, top: STATUS_BAR, bottom: 34 },
+  { name: "360x568", width: 360, height: 568, top: 0, bottom: 0 },
+  { name: "667x375", width: 667, height: 375, top: 0, bottom: 21 },
+];
+const OFFLINE_BANNER = 54.375;
+const ENV: Env = { top: STATUS_BAR, bottom: HOME_INDICATOR, height: 844 };
+
+function mapBox(file: string, env: Env, banner: number, width: number) {
+  const prop = (prop: string) => declaration(at(file, "tracker", prop), width);
+  expect(prop("position")).toBe("fixed");
+  return {
+    top: px(prop("top"), { ...env, banner }),
+    bottom: env.height - px(prop("bottom"), env),
+  };
+}
+
+describe.each([
+  ["Tracker", "components/Tracker.module.css"],
+  ["JobTracker", "app/(app)/jobs/[id]/JobTracker.module.css"],
+])("the %s map", (_, file) => {
+  describe.each(SHORT_VIEWPORTS)(
+    "on $name",
+    ({ width, height, top, bottom }) => {
+      it.each([
+        ["online", 0],
+        ["offline", OFFLINE_BANNER],
+      ])("ends at or above the tab bar's top when %s", (_, banner) => {
+        for (const grow of TOOLBAR_COLLAPSE) {
+          const env: Env = { top, bottom, height, dvh: height + grow };
+          const map = mapBox(file, env, banner, width);
+          const barTop = env.height + grow - 84 - Math.max(bottom, 34);
+          expect(map.bottom, `grow ${grow}`).toBeLessThanOrEqual(barTop);
+          expect(map.top, `grow ${grow}`).toBe(banner);
+        }
+      });
+    },
+  );
+
+  it("ends the map at the card's top so the attribution sits above the card", () => {
+    const card = file.startsWith("components") ? "card" : "tracker .card";
+    const cardPosition = optionalDeclaration(at(file, card, "position"));
+    expect(cardPosition).not.toBe("absolute");
+    expect(optionalDeclaration(at(file, "tracker", "display"))).toBe("flex");
+    const overlap = -px(declaration(at(file, "map", "margin-bottom")), ENV);
+    const controls = px(
+      declaration(
+        at(file, "map :global(.maplibregl-ctrl-bottom-right)", "bottom"),
+      ),
+      ENV,
+    );
+    expect(controls).toBeGreaterThanOrEqual(overlap);
   });
 });
