@@ -389,6 +389,10 @@ describe("focus in the buy confirmation (#1047 ac-1)", () => {
     buy: find(node, (el) =>
       Boolean(el.props["aria-label"]?.startsWith(`Buy ${shot.name} for`)),
     )?.props.ref as unknown as { current: unknown },
+    close: find(
+      node,
+      (el) => el.type === "button" && el.props.children === "Close",
+    )?.props.ref as unknown as { current: unknown },
     confirm: find(node, (el) => el.type === ConfirmBuy)?.props.ref as
       ((el: unknown) => (() => void) | undefined) | undefined,
   });
@@ -429,18 +433,20 @@ describe("focus in the buy confirmation (#1047 ac-1)", () => {
     expect(buy.focus).toHaveBeenCalledOnce();
   });
 
-  it("sends focus to the sheet when Buy is disabled after the confirmation closes", async () => {
+  it("sends focus to Close when Buy is disabled after the confirmation closes", async () => {
     env.start = confirming;
     const { node, dialog } = mounted();
-    const buy = control(true);
-    const { buy: buyRef, confirm } = refs(node);
+    const [buy, close] = [control(true), control()];
+    const { buy: buyRef, close: closeRef, confirm } = refs(node);
     buyRef.current = buy;
+    closeRef.current = close;
     const closed = confirm?.(box([control(), control()]));
     dialog.focus.mockClear();
     closed?.();
     await Promise.resolve();
     expect(buy.focus).not.toHaveBeenCalled();
-    expect(dialog.focus).toHaveBeenCalledOnce();
+    expect(dialog.focus).not.toHaveBeenCalled();
+    expect(close.focus).toHaveBeenCalledOnce();
   });
 
   it("leaves focus with the opener when the whole sheet closes under the confirmation", async () => {

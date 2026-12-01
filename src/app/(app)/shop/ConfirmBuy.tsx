@@ -25,6 +25,7 @@ export function ConfirmBuy({
         aria-modal="true"
         aria-labelledby={id}
         aria-busy={busy}
+        tabIndex={-1}
         className={styles.sheet}
       >
         <p id={id} className={styles.question}>

@@ -24,6 +24,8 @@ const focusables = (root: HTMLElement) =>
     (c) => !(c as HTMLButtonElement).disabled,
   );
 
+const entry = (root: HTMLElement) => focusables(root)[0] ?? root;
+
 export function EspressoSheet({
   seeds,
   held,
@@ -44,6 +46,8 @@ export function EspressoSheet({
     dispatch({ type: "cancel" });
   const sheet = useRef<HTMLDivElement | null>(null);
   const buyButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const confirmBox = useRef<HTMLDivElement | null>(null);
   const close = useRef(onClose);
   useLayoutEffect(() => {
     close.current = onClose;
@@ -51,6 +55,7 @@ export function EspressoSheet({
 
   const onConfirm = async () => {
     if (state.kind !== "confirming") return;
+    confirmBox.current?.focus();
     dispatch({ type: "confirm" });
     await buyShot(state.row, {
       buy: buyItem,
@@ -62,14 +67,17 @@ export function EspressoSheet({
   };
 
   const mountConfirm = useCallback((box: HTMLDivElement) => {
-    focusables(box)[0]?.focus();
-    return () =>
+    confirmBox.current = box;
+    entry(box).focus();
+    return () => {
+      confirmBox.current = null;
       queueMicrotask(() => {
         const to = sheet.current;
         if (!to) return;
         const buy = buyButton.current;
-        (buy && !buy.disabled ? buy : to).focus();
+        (buy && !buy.disabled ? buy : (closeButton.current ?? to)).focus();
       });
+    };
   }, []);
 
   const mountDialog = useCallback((el: HTMLDivElement) => {
@@ -83,21 +91,30 @@ export function EspressoSheet({
         close.current();
       } else if (e.key === "Tab") {
         e.preventDefault();
-        const items = focusables(top());
+        const box = top();
+        const items = focusables(box);
         const at = items.indexOf(e.target as HTMLElement);
-        items
-          .at(e.shiftKey ? Math.max(at, 0) - 1 : (at + 1) % items.length)
-          ?.focus();
+        (
+          items.at(
+            e.shiftKey ? Math.max(at, 0) - 1 : (at + 1) % items.length,
+          ) ?? box
+        ).focus();
       }
     };
     let last: HTMLElement = el;
     let check: ReturnType<typeof setTimeout> | undefined;
+    const back = () => {
+      const box = top();
+      const usable =
+        box.contains(last) && !(last as HTMLButtonElement).disabled;
+      (usable ? last : entry(box)).focus();
+    };
     const contain = () => {
-      if (!top().contains(document.activeElement)) last.focus();
+      if (!top().contains(document.activeElement)) back();
     };
     const onFocusIn = (e: FocusEvent) => {
       if (top().contains(e.target as Node)) last = e.target as HTMLElement;
-      else last.focus();
+      else back();
     };
     const onFocusOut = () => {
       clearTimeout(check);
@@ -173,7 +190,12 @@ export function EspressoSheet({
           )}
           {burst > 0 && <Burst key={burst} className={styles.burst} />}
         </div>
-        <button type="button" className={styles.close} onClick={onClose}>
+        <button
+          ref={closeButton}
+          type="button"
+          className={styles.close}
+          onClick={onClose}
+        >
           Close
         </button>
         {state.kind !== "idle" && (
