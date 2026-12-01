@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { descendants, stubDom } from "@/test/fakeDom";
 import { BirdPicker, rowLabels, type PickableBird } from "./BirdPicker";
 
 const BIRDS: PickableBird[] = [
@@ -16,97 +17,11 @@ const BIRDS: PickableBird[] = [
   },
 ];
 
-type DomNode = EventTarget & {
-  nodeType: number;
-  tagName?: string;
-  textContent?: string;
-  innerHTML?: string;
-  attrs: Record<string, string>;
-  childNodes: DomNode[];
-  parentNode: DomNode | null;
-  contains: (other: unknown) => boolean;
-  focus: () => void;
-};
-
-const ATTR = /\[([\w-]+)(?:='([^']*)')?\]/g;
-const matches = (n: DomNode, selector: string) =>
-  n.nodeType === 1 &&
-  selector.split(",").some((part) => {
-    const [, tag, rest] = part.trim().match(/^([a-z]*)(.*)$/)!;
-    const [must, not] = rest.split(":not(");
-    const has = (attrs: string) =>
-      [...attrs.matchAll(ATTR)].every(([, name, value]) =>
-        value === undefined ? name in n.attrs : n.attrs[name] === value,
-      );
-    return (
-      (!tag || n.tagName === tag.toUpperCase()) &&
-      has(must) &&
-      (not === undefined || !has(not))
-    );
-  });
-
-const descendants = (n: DomNode): DomNode[] =>
-  n.childNodes.flatMap((c) => [c, ...descendants(c)]);
-
-function domNode(nodeType: number, tagName?: string, nodeValue?: string) {
-  const self: DomNode = Object.assign(new EventTarget(), {
-    nodeType,
-    nodeName: tagName,
-    tagName,
-    nodeValue,
-    ownerDocument: document,
-    style: { setProperty() {}, removeProperty() {} },
-    attrs: {} as Record<string, string>,
-    childNodes: [] as DomNode[],
-    parentNode: null,
-    setAttribute: (name: string, value: unknown) =>
-      void (self.attrs[name] = String(value)),
-    removeAttribute: (name: string) => void delete self.attrs[name],
-    appendChild(child: DomNode) {
-      child.parentNode = self;
-      self.childNodes.push(child);
-      return child;
-    },
-    insertBefore(child: DomNode, before: DomNode) {
-      child.parentNode = self;
-      self.childNodes.splice(self.childNodes.indexOf(before), 0, child);
-      return child;
-    },
-    removeChild(child: DomNode) {
-      self.childNodes.splice(self.childNodes.indexOf(child), 1);
-      return child;
-    },
-    contains: (other: unknown) =>
-      other === self || descendants(self).includes(other as DomNode),
-    querySelectorAll: (selector: string) =>
-      descendants(self).filter((d) => matches(d, selector)),
-    focus: () => Object.assign(document, { activeElement: self }),
-  });
-  return Object.defineProperties(self, {
-    firstChild: { get: () => self.childNodes[0] ?? null },
-    lastChild: { get: () => self.childNodes.at(-1) ?? null },
-  });
-}
-
 async function mountPicker(birds = BIRDS) {
   const onChoose = vi.fn();
   const onClose = vi.fn();
   const opener = { focus: vi.fn() };
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal(
-    "window",
-    Object.assign(new EventTarget(), { HTMLIFrameElement: class {} }),
-  );
-  vi.stubGlobal(
-    "document",
-    Object.assign(new EventTarget(), {
-      activeElement: null,
-      createElement: (tag: string) => domNode(1, tag.toUpperCase()),
-      createElementNS: (_ns: string, tag: string) => domNode(1, tag),
-      createTextNode: (text: string) => domNode(3, undefined, text),
-    }),
-  );
-  const container = domNode(1, "DIV");
+  const container = stubDom();
   const root = createRoot(container as unknown as Element);
   onTestFinished(async () => {
     await act(async () => root.unmount());
