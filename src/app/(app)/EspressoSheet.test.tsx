@@ -51,6 +51,7 @@ const mounted = (onClose = vi.fn()) => {
     "document",
     Object.assign(new EventTarget(), { activeElement: opener }),
   );
+  vi.stubGlobal("window", new EventTarget());
   const { node } = tree(onClose);
   const items = [{ focus: vi.fn() }, { focus: vi.fn() }];
   const dialog = {
@@ -76,8 +77,12 @@ const fire = (type: string, target: unknown, key = "", shiftKey = false) => {
 
 const outside = {};
 
+const focusFallsTo = (el: unknown) =>
+  Object.assign(document, { activeElement: el });
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("the espresso sheet (#1046 ac-2)", () => {
@@ -182,10 +187,35 @@ describe("focus in the espresso sheet (#1046 ac-3)", () => {
   it("pulls focus back when something outside the sheet takes it", () => {
     const { dialog, items } = mounted();
     dialog.focus.mockClear();
-    fire("focusin", items[0]);
-    expect(dialog.focus).not.toHaveBeenCalled();
     fire("focusin", outside);
     expect(dialog.focus).toHaveBeenCalledOnce();
+    fire("focusin", items[0]);
+    fire("focusin", outside);
+    expect(items[0].focus).toHaveBeenCalledOnce();
+    expect(dialog.focus).toHaveBeenCalledOnce();
+  });
+
+  it("puts focus back on Close when it falls to the page body, and Escape still closes", () => {
+    vi.useFakeTimers();
+    const { items, onClose } = mounted();
+    fire("focusin", items[1]);
+    focusFallsTo(outside);
+    fire("focusout", items[1]);
+    vi.runAllTimers();
+    expect(items[1].focus).toHaveBeenCalledOnce();
+    fire("keydown", outside, "Escape");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("puts focus back when the window regains focus with nothing inside the sheet focused, as after Find in Page", () => {
+    const { items } = mounted();
+    fire("focusin", items[1]);
+    focusFallsTo(items[1]);
+    window.dispatchEvent(new Event("focus"));
+    expect(items[1].focus).not.toHaveBeenCalled();
+    focusFallsTo(outside);
+    window.dispatchEvent(new Event("focus"));
+    expect(items[1].focus).toHaveBeenCalledOnce();
   });
 
   it("returns focus to what opened it on close, and lets go of the page", () => {
@@ -195,6 +225,8 @@ describe("focus in the espresso sheet (#1046 ac-3)", () => {
     dialog.focus.mockClear();
     fire("keydown", outside, "Escape");
     fire("focusin", outside);
+    focusFallsTo(outside);
+    window.dispatchEvent(new Event("focus"));
     expect(onClose).not.toHaveBeenCalled();
     expect(dialog.focus).not.toHaveBeenCalled();
   });

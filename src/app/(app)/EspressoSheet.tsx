@@ -36,14 +36,29 @@ export function EspressoSheet({
           ?.focus();
       }
     };
+    let last: HTMLElement = el;
+    let check: ReturnType<typeof setTimeout> | undefined;
+    const contain = () => {
+      if (!el.contains(document.activeElement)) last.focus();
+    };
     const onFocusIn = (e: FocusEvent) => {
-      if (!el.contains(e.target as Node)) el.focus();
+      if (el.contains(e.target as Node)) last = e.target as HTMLElement;
+      else last.focus();
+    };
+    const onFocusOut = () => {
+      clearTimeout(check);
+      check = setTimeout(contain);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    window.addEventListener("focus", contain);
     return () => {
+      clearTimeout(check);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+      window.removeEventListener("focus", contain);
       opener?.focus();
     };
   }, []);
