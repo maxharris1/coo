@@ -75,6 +75,20 @@ export function startAtcMap({
   return {
     show(view, elementFor) {
       const now = nowMs();
+      const [first, ...rest] = [
+        ...view.lofts,
+        ...view.birds.map((b) => placeBird(b, now)),
+      ];
+      if (!fitted && first) {
+        fitted = true;
+        const bounds = new lib.LngLatBounds(
+          [first.lon, first.lat],
+          [first.lon, first.lat],
+        );
+        for (const p of rest) bounds.extend([p.lon, p.lat]);
+        m.fitBounds(bounds, FIT);
+      }
+
       drop(lofts, new Set(view.lofts.map(loftKey)), (marker) => marker);
       drop(birds, new Set(view.birds.map(birdKey)), (entry) => entry.marker);
       for (const loft of view.lofts) {
@@ -95,20 +109,6 @@ export function startAtcMap({
           birds.get(key)?.marker.setLngLat(at) ??
           new lib.Marker({ element: elementFor(key) }).setLngLat(at).addTo(m);
         birds.set(key, { marker, bird });
-      }
-
-      const [first, ...rest] = [
-        ...view.lofts,
-        ...view.birds.map((b) => placeBird(b, now)),
-      ];
-      if (!fitted && first) {
-        fitted = true;
-        const bounds = new lib.LngLatBounds(
-          [first.lon, first.lat],
-          [first.lon, first.lat],
-        );
-        for (const p of rest) bounds.extend([p.lon, p.lat]);
-        m.fitBounds(bounds, FIT);
       }
 
       const { lng, lat } = m.getCenter();

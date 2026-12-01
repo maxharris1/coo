@@ -55,13 +55,24 @@ const onMap = () =>
     .map((el) => el.key)
     .sort();
 
-const expectOnScreen = (points: { lat: number; lon: number }[]) => {
-  for (const p of points) {
-    const { x, y } = map().project([p.lon, p.lat]);
-    expect(x, `x of ${p.lat},${p.lon}`).toBeGreaterThanOrEqual(0);
-    expect(x, `x of ${p.lat},${p.lon}`).toBeLessThanOrEqual(WIDTH);
-    expect(y, `y of ${p.lat},${p.lon}`).toBeGreaterThanOrEqual(0);
-    expect(y, `y of ${p.lat},${p.lon}`).toBeLessThanOrEqual(HEIGHT);
+const BOX = {
+  loft: { width: 32, height: 40, anchor: "bottom" },
+  bird: { width: 82, height: 60, anchor: "center" },
+} as const;
+
+const expectMarkersOnScreen = () => {
+  const els = markerElements();
+  expect(els.length).toBeGreaterThan(0);
+  for (const el of els) {
+    const [, x, y] = el.style.transform.match(
+      /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/,
+    )!.map(Number);
+    const box = BOX[el.key.startsWith("loft:") ? "loft" : "bird"];
+    const top = box.anchor === "bottom" ? y - box.height : y - box.height / 2;
+    expect(x - box.width / 2, `left of ${el.key}`).toBeGreaterThanOrEqual(0);
+    expect(x + box.width / 2, `right of ${el.key}`).toBeLessThanOrEqual(WIDTH);
+    expect(top, `top of ${el.key}`).toBeGreaterThanOrEqual(0);
+    expect(top + box.height, `bottom of ${el.key}`).toBeLessThanOrEqual(HEIGHT);
   }
 };
 
@@ -100,11 +111,7 @@ describe("startAtcMap with MapLibre's own marker and camera", () => {
 
   it("fits every loft and bird on screen on the first load (ac-3)", () => {
     atc.show(VIEW, elementFor);
-    expectOnScreen([
-      ...VIEW.lofts,
-      placeBird(FLIGHT, now),
-      placeBird(JOB, now),
-    ]);
+    expectMarkersOnScreen();
   });
 
   it.each([
@@ -123,6 +130,13 @@ describe("startAtcMap with MapLibre's own marker and camera", () => {
         [64.15, -21.94],
       ],
     ],
+    [
+      "Nome and Guam",
+      [
+        [64.5, -165.4],
+        [13.5, 144.8],
+      ],
+    ],
   ])("fits lofts as far apart as %s (ac-3)", (_, places) => {
     const lofts = places.map(([lat, lon], i) => ({
       id: `w${i}`,
@@ -131,6 +145,6 @@ describe("startAtcMap with MapLibre's own marker and camera", () => {
       lon,
     }));
     atc.show({ lofts, birds: [] }, elementFor);
-    expectOnScreen(lofts);
+    expectMarkersOnScreen();
   });
 });
