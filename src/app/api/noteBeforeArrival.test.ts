@@ -12,6 +12,7 @@ import {
   type PlannedDelivery,
 } from "@/test/fixtures/plannedFlight";
 import { seedWorld, type World } from "@/test/seedWorld";
+import { atcGet } from "./atc/get";
 import { authRoutes } from "./auth/handlers";
 import { aviaryGet } from "./aviary/get";
 import { collectionGet } from "./collection/get";
@@ -53,6 +54,7 @@ const GET_ENDPOINTS: Record<
   string,
   { build: (r: JsonRoute) => Handler; url: string }
 > = {
+  "src/app/api/atc/route.ts": { build: atcGet, url: "/api/atc" },
   "src/app/api/auth/session/route.ts": {
     build: (r) => authRoutes(r).session,
     url: "/api/auth/session",
