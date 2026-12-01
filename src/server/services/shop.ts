@@ -30,10 +30,17 @@ type Purchase =
 
 type Consumable = Deps["config"]["game"]["consumables"][number];
 
-const HELD_COLUMN = {
-  espresso: "espresso_shots",
-} as const satisfies Record<string, keyof Profile>;
-type ConsumableId = keyof typeof HELD_COLUMN;
+const CONSUMABLE_RULES = {
+  espresso: {
+    column: "espresso_shots",
+    soldBy: "espresso-cart",
+    notSold: config.copy.shop.needsEspressoCart,
+  },
+} as const satisfies Record<
+  string,
+  { column: keyof Profile; soldBy: string; notSold: string }
+>;
+type ConsumableId = keyof typeof CONSUMABLE_RULES;
 
 type Owner = {
   seeds: number;
@@ -95,6 +102,10 @@ function choose(itemId: string, owner: Owner): Purchase {
   }
   const consumable = CONSUMABLES.get(itemId);
   if (consumable) {
+    const rule = CONSUMABLE_RULES[consumable.id as ConsumableId];
+    if (!owner.loftItems.includes(rule.soldBy)) {
+      throw new AppError("conflict", rule.notSold);
+    }
     return {
       kind: "consumable",
       id: consumable.id as ConsumableId,
@@ -244,7 +255,7 @@ export async function buy(
         );
         break;
       case "consumable": {
-        const column = HELD_COLUMN[purchase.id];
+        const { column } = CONSUMABLE_RULES[purchase.id];
         await db.query(
           `update profiles set ${column} = ${column} + 1 where id = $1`,
           [caller],
@@ -339,7 +350,7 @@ function shopConsumable(
     name,
     effect,
     price,
-    held: profile[HELD_COLUMN[id as ConsumableId]],
+    held: profile[CONSUMABLE_RULES[id as ConsumableId].column],
     affordable: profile.seeds >= price,
   };
 }

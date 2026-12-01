@@ -3,6 +3,7 @@ import { config } from "@/lib/config";
 import type { UserId } from "@/server/ports/auth";
 import { onboard } from "@/server/services/onboarding";
 import { makeTestDeps, type TestDeps } from "@/test/deps";
+import { ownCart } from "@/test/fixtures/espresso";
 import { geoClient } from "@/test/geoRoute";
 import { shopBuyPost } from "./post";
 
@@ -253,6 +254,7 @@ describe("POST /api/shop/buy", () => {
     "answers a replay of %s with 200 and the first committed state",
     async (_, itemId, price) => {
       const { id, jar } = await onboarded("(555) 123-4567", "Max", 1000);
+      await ownCart(deps.db, id);
       const body = { itemId, price, actionId: crypto.randomUUID() };
       const first = await client.post(body, jar);
       expect(first.status).toBe(200);
@@ -317,6 +319,47 @@ describe("POST /api/shop/buy", () => {
     expect(await holdings(other.id)).toEqual(theirs);
   });
 
+  it("answers a shot without the espresso cart with 409 conflict and changes nothing", async () => {
+    const { id, jar } = await onboarded("(555) 123-4567", "Max", 1000);
+    const before = await holdings(id);
+    const { status, json } = await client.post(
+      { itemId: "espresso", price: 25, actionId: crypto.randomUUID() },
+      jar,
+    );
+    expect(status).toBe(409);
+    expect(json.error).toEqual({
+      code: "conflict",
+      message: "You need the espresso cart to buy espresso.",
+    });
+    expect(await holdings(id)).toEqual(before);
+  });
+
+  it("sells the espresso cart, then a shot", async () => {
+    const { id, jar } = await onboarded("(555) 123-4567", "Max", 1000);
+    const before = await holdings(id);
+    const cart = await client.post(
+      {
+        itemId: "espresso-cart",
+        price: loftPrice("espresso-cart"),
+        actionId: crypto.randomUUID(),
+      },
+      jar,
+    );
+    expect(cart.status).toBe(200);
+    const shot = await client.post(
+      { itemId: "espresso", price: 25, actionId: crypto.randomUUID() },
+      jar,
+    );
+    expect(shot.status).toBe(200);
+    expect(await holdings(id)).toEqual({
+      ...before,
+      seeds: before.seeds - loftPrice("espresso-cart") - 25,
+      espresso_shots: 1,
+      loft_items: ["espresso-cart"],
+      entries: 2,
+    });
+  });
+
   it("answers an add-on that is not in the shop with 400 invalid and changes nothing", async () => {
     const { id, jar } = await onboarded("(555) 123-4567", "Max", 1000);
     const before = await holdings(id);
@@ -331,6 +374,7 @@ describe("POST /api/shop/buy", () => {
 
   it("charges once for the same buy sent twice at once", async () => {
     const { id, jar } = await onboarded("(555) 123-4567", "Max", 1000);
+    await ownCart(deps.db, id);
     const before = await holdings(id);
     const body = {
       itemId: "espresso",
@@ -352,6 +396,7 @@ describe("POST /api/shop/buy", () => {
 
   it("sells a second shot under a new actionId", async () => {
     const { id, jar } = await onboarded("(555) 123-4567", "Max", 60);
+    await ownCart(deps.db, id);
     const buyShot = () =>
       client.post(
         { itemId: "espresso", price: 25, actionId: crypto.randomUUID() },
@@ -370,6 +415,7 @@ describe("POST /api/shop/buy", () => {
   it("sells espresso shots again and again, stocking only the caller", async () => {
     const other = await onboarded("(555) 765-4321", "Brenda", 1000);
     const { id, jar } = await onboarded("(555) 123-4567", "Max", 1000);
+    await ownCart(deps.db, id);
     const before = await balance(id);
     const theirs = await balance(other.id);
     const first = await client.post(

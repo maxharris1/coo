@@ -14,3 +14,10 @@ export async function shotsOf(db: Db, user: string): Promise<number> {
   );
   return espresso_shots;
 }
+
+export async function ownCart(db: Db, user: string) {
+  await db.query(
+    "update profiles set loft_items = array_append(loft_items, 'espresso-cart') where id = $1",
+    [user],
+  );
+}
