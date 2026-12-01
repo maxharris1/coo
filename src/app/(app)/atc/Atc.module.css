@@ -41,7 +41,10 @@
   z-index: 3;
   left: var(--coo-gutter);
   right: var(--coo-gutter);
-  bottom: calc(var(--coo-gutter) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(
+    max(var(--coo-gutter), var(--atc-attribution, 0px)) +
+      env(safe-area-inset-bottom, 0px)
+  );
   margin: 0 auto;
   max-width: 360px;
   box-sizing: border-box;
