@@ -120,17 +120,19 @@ the bottom map controls by its `controlsBottom` (how far the card overlaps the m
 credit sits just above the card (the tracker CSS sets the same 28 pt bottom on the same
 controls, so the lift never stacks). The camera keeps a 40 pt row above the card clear (the
 24 pt credit, its 8 pt margin and some air): the route fit leaves it empty, and a bird that
-flies into it counts as at the edge, so the camera follows it out. The credit, open or folded, never covers the bird or a pin that way, and the destination
-pin never sits flush on the card. On the tracker and the job tracker the map ends above the
-tab bar and the card overlaps only its bottom 28 pt (the map's `margin-bottom: -28px`,
-`CARD_OVERLAP_PX` in `useMapInsets.ts`), whatever the card's height, so both pass that overlap
-as `controlsBottom` and `bottomPadding`. The header floats over the top of the map, so they
-measure it with a `ResizeObserver` (`useMapInsets`) and pass its bottom edge plus room for a pin
-as `topPadding`. When that changes (day to night, a longer title) the map refits the route on
-the same map, until the camera first follows the bird or the reader pans; following keeps the
-bird inside the part of the map the card and header leave clear. `controlsBottom` is separate
-from `bottomPadding`, the camera padding, so the guest page's 24 px padding leaves its credit
-at the bottom edge. `/dev/map` shows the credit open all the time.
+flies into it counts as at the edge, so the camera follows it out. The credit, open or folded,
+never covers the bird or a pin that way, except on a map shorter than its insets (see Camera),
+and the destination pin never sits flush on the card. On the tracker and the job tracker the
+map ends above the tab bar and the card overlaps only its bottom 28 pt (the map's
+`margin-bottom: -28px`, `CARD_OVERLAP_PX` in `useMapInsets.ts`), whatever the card's height, so
+both pass that overlap as `controlsBottom` and `bottomPadding`. The header floats over the top
+of the map, so they measure it with a `ResizeObserver` (`useMapInsets`) and pass its bottom
+edge plus room for a pin as `topPadding`. When that changes (day to night, a longer title) the
+map refits the route on the same map, until the camera first follows the bird or the reader
+pans; following keeps the bird inside the part of the map the card and header leave clear.
+`controlsBottom` is separate from `bottomPadding`, the camera padding, so the guest page's
+24 px padding leaves its credit at the bottom edge. `/dev/map` shows the credit open all the
+time.
 
 Preview maps (the flights list and odd-job cards) sit inside a link and cannot be panned, so
 their credit stays open and never folds (`keepCreditOpen`): a tap on it neither toggles (i) nor
@@ -314,7 +316,10 @@ job map reuses the same map, pins and bird marker as a flight, with two legs ins
   row. On a map shorter than that (a phone on its side, where the map keeps a 120 pt floor) the
   top and bottom give way in proportion, so the route always keeps a third of the map's height.
 - Then follow: every 5 seconds, if the bird is nearer than 20% of the view to an edge, ease the
-  map so the bird is centred a little behind its direction of travel.
+  map so the bird is centred a little behind its direction of travel: up to 60 pt, capped on
+  each axis to the room left in the padded clear area (less 8 pt), so on a short map the bird
+  still lands inside it, clear of the edge check, and is not eased again every 5 seconds. Tall
+  maps keep the full 60 pt.
 - Default zoom by distance still to fly: under 1 mile → 16; under 5 → 14; under 30 → 11;
   under 150 → 8; under 600 → 6; otherwise 4.5. Ease between them as the bird gets closer, so a
   long flight ends at street level on the friend's block.

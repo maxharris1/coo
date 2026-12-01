@@ -109,6 +109,9 @@ const ROUTE_LEFT_PAINT: Record<
 const FOLLOW_EVERY_MS = 5000;
 const EDGE_MARGIN = 0.2;
 const LEAD_PX = 60;
+// How far inside nearEdge's band a followed bird lands, so the next check
+// never finds it on the edge and eases again.
+const LEAD_MARGIN_PX = 8;
 const BIRD_PX = 82;
 // A preview is 140 px tall: room above for a pin (40 px tall, standing on its
 // point) and below for the always-open credit, so both pins show.
@@ -387,6 +390,44 @@ export const findButtonStyle = (belowHeader = false): CSSProperties => ({
   right: 16,
   maxWidth: "calc(100% - 32px)",
 });
+
+/**
+ * The offset a follow eases with: the bird sits up to LEAD_PX behind its
+ * direction of travel (bearing in radians), so more of the way ahead shows.
+ * On each axis the lead is capped to the room between the padded centre,
+ * where MapLibre puts the bird, and the edges of the band nearEdge counts as
+ * clear, less a margin; so on a short map the bird still lands inside the
+ * clear area and the next check leaves it there. A tall map keeps the full lead.
+ */
+export function followOffset(
+  bearing: number,
+  clear: Insets,
+  w: number,
+  h: number,
+): [number, number] {
+  const cap = (lead: number, centre: number, lo: number, hi: number) => {
+    const room = Math.max(
+      0,
+      Math.min(centre - lo, hi - centre) - LEAD_MARGIN_PX,
+    );
+    return Math.max(-room, Math.min(room, lead));
+  };
+  const centreY = clear.top + (h - clear.top - clear.bottom) / 2;
+  return [
+    cap(
+      -Math.sin(bearing) * LEAD_PX,
+      w / 2,
+      w * EDGE_MARGIN,
+      w * (1 - EDGE_MARGIN),
+    ),
+    cap(
+      Math.cos(bearing) * LEAD_PX,
+      centreY,
+      Math.max(h * EDGE_MARGIN, clear.top),
+      Math.min(h * (1 - EDGE_MARGIN), h - clear.bottom),
+    ),
+  ];
+}
 
 export function MapView({
   flightId,
@@ -873,13 +914,14 @@ export function MapView({
         const follow = (always: boolean) => {
           const p = where();
           if (preview || !followRef.current) return;
-          const area = cameraArea(m.getContainer().clientHeight);
+          const { clientWidth: w, clientHeight: h } = m.getContainer();
+          const area = cameraArea(h);
           if (!always && !nearEdge(m, p, area)) return;
           followed = true;
           m.easeTo({
             center: [p.lon, p.lat],
             zoom: zoomForDistance(distanceMi * (1 - p.frac)),
-            offset: [-Math.sin(bearing) * LEAD_PX, Math.cos(bearing) * LEAD_PX],
+            offset: followOffset(bearing, area, w, h),
             padding: { ...area, left: 0, right: 0 },
             duration: 1500,
           });

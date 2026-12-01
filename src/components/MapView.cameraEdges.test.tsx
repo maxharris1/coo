@@ -16,6 +16,7 @@ import {
   MapView,
   cameraInsets,
   cloudScale,
+  followOffset,
   nearEdge,
   type MapViewProps,
 } from "./MapView";
@@ -238,6 +239,108 @@ describe("following the bird on the 120 px landscape floor", () => {
     } as never;
     const area = cameraInsets({ top: HEADER_TOP, bottom: 68 }, FLOOR);
     expect(nearEdge(map, { lat: 0, lon: 0 }, area)).toBe(false);
+  });
+});
+
+describe("the follow lead keeps the bird inside the clear area", () => {
+  const WIDTH = 400;
+  type Ease = {
+    offset: [number, number];
+    padding: { top: number; bottom: number; left: number; right: number };
+  };
+
+  async function follow(h: number, from: LatLon, to: LatLon) {
+    nextMap.height = h;
+    const { map } = await mounted(
+      props({
+        from: { ...from, label: "A" },
+        to: { ...to, label: "B" },
+        plan: null,
+        distanceMi: 300,
+      }),
+    );
+    const eases: Ease[] = [];
+    map.easeTo = ((e: Ease) => {
+      eases.push(e);
+      map.eased++;
+    }) as FakeMap["easeTo"];
+    // With no camera set, the fake map projects the bird to 0, 0: an edge.
+    vi.advanceTimersByTime(5000);
+    expect(eases, "followed once").toHaveLength(1);
+    const e = eases[0];
+    const at = {
+      x: e.padding.left + (WIDTH - e.padding.left - e.padding.right) / 2,
+      y: e.padding.top + (h - e.padding.top - e.padding.bottom) / 2,
+    };
+    at.x += e.offset[0];
+    at.y += e.offset[1];
+    // The next follow check, with the bird where the ease put it.
+    const stays = !nearEdge(
+      {
+        project: () => at,
+        getContainer: () => ({ clientWidth: WIDTH, clientHeight: h }),
+      } as never,
+      { lat: 0, lon: 0 },
+      e.padding,
+    );
+    return { at, ease: e, stays };
+  }
+
+  const north = [
+    { lat: 40, lon: -75 },
+    { lat: 41, lon: -75 },
+  ] as const;
+  const south = [
+    { lat: 41, lon: -75 },
+    { lat: 40, lon: -75 },
+  ] as const;
+  const fixture = [calm.input.from, calm.input.to] as const;
+
+  it.each([
+    ["north-bound on the 120 px floor", 120, north],
+    ["south-bound on the 120 px floor", 120, south],
+    ["Brooklyn to Philly on the 120 px floor", 120, fixture],
+    ["north-bound on the 203 px 360x568 map", 203, north],
+    ["south-bound on the 203 px 360x568 map", 203, south],
+  ] as const)(
+    "%s: lands in the padded area, clear of nearEdge, so it is not eased again",
+    async (_, h, [from, to]) => {
+      const { at, ease, stays } = await follow(h, from, to);
+      expect(at.y, "below the header's padding").toBeGreaterThan(
+        ease.padding.top,
+      );
+      expect(at.y, "above the card's row").toBeLessThan(
+        h - ease.padding.bottom,
+      );
+      expect(at.x).toBeGreaterThan(0);
+      expect(at.x).toBeLessThan(WIDTH);
+      expect(stays, "not at an edge on the next check").toBe(true);
+    },
+  );
+
+  it.each([
+    ["north-bound", north, [0, 60]],
+    ["south-bound", south, [0, -60]],
+  ] as const)(
+    "keeps the full 60 px lead on a tall map, %s",
+    async (_, [from, to], lead) => {
+      const { ease, stays } = await follow(800, from, to);
+      expect(ease.offset[0]).toBeCloseTo(lead[0], 6);
+      expect(ease.offset[1]).toBeCloseTo(lead[1], 6);
+      expect(stays).toBe(true);
+    },
+  );
+
+  it("keeps the full lead along any heading with room, and none with no room", () => {
+    const clear = { top: HEADER_TOP, bottom: CARD_OVERLAP_PX + CREDIT_ROW };
+    for (let deg = 0; deg < 360; deg += 15) {
+      const b = (deg * Math.PI) / 180;
+      const [x, y] = followOffset(b, clear, 400, 800);
+      expect(Math.hypot(x, y), `${deg} deg`).toBeCloseTo(60, 6);
+    }
+    expect(followOffset(0, { top: 0, bottom: 0 }, 0, 0).map(Math.abs)).toEqual([
+      0, 0,
+    ]);
   });
 });
 
