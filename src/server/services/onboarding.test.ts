@@ -9,7 +9,7 @@ import { seedWorld, type World } from "@/test/seedWorld";
 import { asRole } from "@/test/testDb";
 import { listFriends } from "./friends";
 import { listNotes } from "./notes";
-import { onboard, syncPhoneLast4 } from "./onboarding";
+import { displayName, onboard, syncPhoneLast4 } from "./onboarding";
 import { tick } from "./tick";
 
 vi.mock("@/env", () => ({
@@ -251,6 +251,93 @@ describe("onboard: bad input is invalid and writes nothing (ac-4)", () => {
     });
     const r = await rows(user);
     expect(Object.values(r).every((t) => t.length === 0)).toBe(true);
+  });
+});
+
+describe("onboard: bird names with invisible characters are invalid", () => {
+  it.each([
+    ["a zero-width space", "Sky\u200bBlue"],
+    ["a zero-width non-joiner", "Sky\u200cBlue"],
+    ["a zero-width joiner", "Sky\u200dBlue"],
+    ["a word joiner", "Sky\u2060Blue"],
+    ["a byte order mark", "Sky\ufeffBlue"],
+    ["a newline", "Sky\nBlue"],
+    ["a tab", "Sky\tBlue"],
+    ["a zero-width space and a newline", "Sky\u200b\nBlue"],
+    ["a lone variation selector", "Sky\ufe0fBlue"],
+    ["a leading byte order mark", "\ufeffPip"],
+    ["a trailing byte order mark", "Pip\ufeff"],
+    ["a leading newline", "\nPip"],
+    ["a trailing newline", "Pip\n"],
+    ["a leading tab", "\tPip"],
+    ["a trailing tab", "Pip\t"],
+    ["a variation selector after a space", "Pip \ufe0f"],
+    ["a joiner between letters and an emoji", "Pip\u200d\u{1F426}"],
+    [
+      "a subdivision flag missing its cancel tag",
+      "Pip \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}",
+    ],
+    ["a black flag with only a cancel tag", "Pip \u{1F3F4}\u{E007F}"],
+    ["tag characters without a black flag", "Pip \u{E0067}\u{E0062}\u{E007F}"],
+    [
+      "tag characters after a complete subdivision flag",
+      "Pip \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}\u{E0067}",
+    ],
+    ["an ideographic variation selector after a letter", "Pip\u{E0100}"],
+    ["a lone ideographic variation selector", "\u{E0100}Pip"],
+  ])("rejects a bird name with %s", async (_, name) => {
+    expect(displayName(24).safeParse(name).success).toBe(false);
+    const user = await newUser();
+    await expect(
+      onboard(deps, user, { ...BODY, bird: { ...BODY.bird, name } }),
+    ).rejects.toMatchObject({ code: "invalid", message: "bird.name" });
+    const r = await rows(user);
+    expect(Object.values(r).every((t) => t.length === 0)).toBe(true);
+  });
+});
+
+describe("onboard: visible bird names are still accepted", () => {
+  it.each([
+    ["plain words", "Gerald"],
+    ["single spaces", "Sky Blue Pip"],
+    ["accented letters", "Zoë Andrés"],
+    ["a visible emoji", "Pip 🐦"],
+    ["an emoji with a variation selector", "Pip ❤️"],
+    ["a joined emoji sequence", "Pip 👩‍👩‍👧"],
+    ["an emoji-style hot beverage", "Pip \u2615\ufe0f"],
+    ["a text-style airplane", "Pip \u2708\ufe0e"],
+    ["a minimally qualified rainbow flag", "Pip \u{1F3F3}\u200d\u{1F308}"],
+    ["a fully qualified rainbow flag", "Pip \u{1F3F3}\ufe0f\u200d\u{1F308}"],
+    [
+      "a joined emoji with a skin tone",
+      "Pip \u{1F469}\u{1F3FD}\u200d\u{1F4BB}",
+    ],
+    [
+      "a subdivision flag",
+      "Pip \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+    ],
+    ["a keycap", "Pip #\ufe0f\u20e3"],
+    ["a registered ideographic variation sequence", "\u845B\u{E0100}\u57CE"],
+    ["a standardized variation sequence", "Pip \u2229\ufe00"],
+    ["a Mongolian free variation selector", "\u1820\u180B\u1821"],
+  ])("accepts %s", async (_, name) => {
+    expect(displayName(24).safeParse(name).success).toBe(true);
+    const result = await onboard(deps, await newUser(), {
+      ...BODY,
+      bird: { ...BODY.bird, name },
+    });
+    expect(result.birds[0].name).toBe(name);
+  });
+});
+
+describe("onboard: ordinary spaces around a bird name are trimmed", () => {
+  it("accepts and trims leading and trailing spaces", async () => {
+    expect(displayName(24).parse("  Pip  ")).toBe("Pip");
+    const result = await onboard(deps, await newUser(), {
+      ...BODY,
+      bird: { ...BODY.bird, name: "  Pip  " },
+    });
+    expect(result.birds[0].name).toBe("Pip");
   });
 });
 
