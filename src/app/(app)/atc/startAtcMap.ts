@@ -20,10 +20,12 @@ export function startAtcMap({
   lib,
   container,
   nowMs,
+  onMapTap,
 }: {
   lib: MapLib;
   container: HTMLElement;
   nowMs: () => number;
+  onMapTap: () => void;
 }): AtcMap {
   const mounted = mountMap(
     lib,
@@ -44,6 +46,11 @@ export function startAtcMap({
   const m = mounted.map;
   m.touchZoomRotate.disableRotation();
   m.keyboard.disableRotation();
+  // Markers live inside the map container, so tapping one also fires a map click.
+  m.on("click", (e) => {
+    const target = e.originalEvent.target as Element | null;
+    if (!target?.closest?.(".maplibregl-marker")) onMapTap();
+  });
 
   const lofts = new Map<string, Marker>();
   const birds = new Map<string, { marker: Marker; bird: AtcBird }>();

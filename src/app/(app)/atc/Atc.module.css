@@ -24,3 +24,61 @@
   color: var(--coo-ink);
   font: 900 12px var(--coo-font-body);
 }
+
+.marker {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.card {
+  position: absolute;
+  left: var(--coo-gutter);
+  right: var(--coo-gutter);
+  bottom: calc(var(--coo-gutter) + env(safe-area-inset-bottom, 0px));
+  margin: 0 auto;
+  max-width: 360px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 8px 12px 16px;
+  background: var(--coo-card);
+  border: 2px solid var(--coo-ink);
+  border-radius: var(--coo-radius-card);
+  box-shadow: var(--coo-shadow-2);
+  color: var(--coo-ink);
+}
+
+.cardText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cardTitle {
+  margin: 0;
+  font: 20px/1.2 var(--coo-font-display);
+}
+
+.cardLine {
+  margin: 4px 0 0;
+  font: 700 14px/1.3 var(--coo-font-body);
+}
+
+.close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
