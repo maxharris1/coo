@@ -273,6 +273,18 @@ describe("onboard: bird names with invisible characters are invalid", () => {
     ["a trailing tab", "Pip\t"],
     ["a variation selector after a space", "Pip \ufe0f"],
     ["a joiner between letters and an emoji", "Pip\u200d\u{1F426}"],
+    [
+      "a subdivision flag missing its cancel tag",
+      "Pip \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}",
+    ],
+    ["a black flag with only a cancel tag", "Pip \u{1F3F4}\u{E007F}"],
+    ["tag characters without a black flag", "Pip \u{E0067}\u{E0062}\u{E007F}"],
+    [
+      "tag characters after a complete subdivision flag",
+      "Pip \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}\u{E0067}",
+    ],
+    ["an ideographic variation selector after a letter", "Pip\u{E0100}"],
+    ["a lone ideographic variation selector", "\u{E0100}Pip"],
   ])("rejects a bird name with %s", async (_, name) => {
     expect(displayName(24).safeParse(name).success).toBe(false);
     const user = await newUser();
@@ -305,6 +317,9 @@ describe("onboard: visible bird names are still accepted", () => {
       "Pip \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
     ],
     ["a keycap", "Pip #\ufe0f\u20e3"],
+    ["a registered ideographic variation sequence", "\u845B\u{E0100}\u57CE"],
+    ["a standardized variation sequence", "Pip \u2229\ufe00"],
+    ["a Mongolian free variation selector", "\u1820\u180B\u1821"],
   ])("accepts %s", async (_, name) => {
     expect(displayName(24).safeParse(name).success).toBe(true);
     const result = await onboard(deps, await newUser(), {
