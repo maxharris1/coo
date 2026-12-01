@@ -32,9 +32,9 @@ export function startAtcMap({
       style: MAP_STYLES.day,
       center: [-98, 39],
       zoom: 3,
-      minZoom: 1,
       maxZoom: 17,
       maxPitch: 0,
+      transformConstrain: (center, zoom) => ({ center, zoom }),
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
@@ -79,21 +79,21 @@ export function startAtcMap({
       drop(birds, new Set(view.birds.map(birdKey)), (entry) => entry.marker);
       for (const loft of view.lofts) {
         const key = loftKey(loft);
+        const at: [number, number] = [loft.lon, loft.lat];
         const marker =
-          lofts.get(key) ??
-          new lib.Marker({ element: elementFor(key), anchor: "bottom" }).addTo(
-            m,
-          );
-        marker.setLngLat([loft.lon, loft.lat]);
+          lofts.get(key)?.setLngLat(at) ??
+          new lib.Marker({ element: elementFor(key), anchor: "bottom" })
+            .setLngLat(at)
+            .addTo(m);
         lofts.set(key, marker);
       }
       for (const bird of view.birds) {
         const key = birdKey(bird);
         const p = placeBird(bird, now);
+        const at: [number, number] = [p.lon, p.lat];
         const marker =
-          birds.get(key)?.marker ??
-          new lib.Marker({ element: elementFor(key) }).addTo(m);
-        marker.setLngLat([p.lon, p.lat]);
+          birds.get(key)?.marker.setLngLat(at) ??
+          new lib.Marker({ element: elementFor(key) }).setLngLat(at).addTo(m);
         birds.set(key, { marker, bird });
       }
 

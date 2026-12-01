@@ -121,8 +121,9 @@ links to it, it has the full-screen chrome with a map-coloured top and no tab ba
   job sits at `positionAt` on `legAt(jobLegs(loft, dest, startedAt, endsAt), now + offsetMs)`.
   Both move every animation frame from the local clock between polls.
 - **Camera:** on the first poll that has anything to show, the map fits every loft and bird
-  (48 pt padding, zoom 12 at most). After that it never refits and never follows a bird, so an
-  admin can pan and zoom freely.
+  (48 pt padding, zoom 12 at most). The map drops MapLibre's world-fills-the-screen constraint
+  so it can zoom out far enough to fit lofts on opposite sides of the world on a phone. After
+  that it never refits and never follows a bird, so an admin can pan and zoom freely.
 - **No route lines, pills, speech bubbles or clouds.**
 
 ## The illustrated look (proposed, not live)
