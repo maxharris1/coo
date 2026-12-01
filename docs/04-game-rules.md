@@ -96,7 +96,8 @@ Fully described in `docs/05-flight-engine.md`. In short:
 
 ### Espresso shot
 
-When the sender releases a bird now, they may spend one Espresso shot on it. The bird then
+Espresso shots are bought at the espresso cart in the loft. When the sender releases a bird
+now, they may spend one Espresso shot on it. The bird then
 skips the first night's roosts: it may fly in the dark until the sunrise that ends the first
 roost it would have taken without the shot. Later nights on a long trip still roost. A bird
 released after dark that would wait at the loft leaves at once and flies until that sunrise.
@@ -203,14 +204,16 @@ Spent:
 | Perch 4, perch 5 | 250, 400 |
 | Espresso shot | 25 each, see `consumables` in `config/game.json` |
 
-The Espresso shot's effect is "One night of flying". It stacks: a player can buy as many as they
-like, and the Shop shows how many they hold. Section 6, "Espresso shot", says how one is spent.
+The Espresso shot's effect is "One night of flying". It is bought at the espresso cart in the
+loft, not in the Shop, so a player needs the espresso cart first. It stacks: a player can buy as
+many as they like, and the cart's sheet on Main shows how many they hold. Section 6, "Espresso
+shot", says how one is spent.
 
 Loft items are `loftItems` in `config/game.json`, sold in this order: the rooftop birdbath,
 flower boxes, the weathervane and the espresso cart. Each is bought once and kept. The birdbath
-halves feather loss (section 9). The other three are looks only: the loft draws the flower boxes
-on the wall under the deck, the weathervane on the roof peak and the espresso cart in the right
-deck slot.
+halves feather loss (section 9). The flower boxes and the weathervane are looks only: the loft
+draws the flower boxes on the wall under the deck and the weathervane on the roof peak. The
+espresso cart stands in the right deck slot and sells Espresso shots.
 
 Example: Brooklyn to Philadelphia is 81 miles. 10 + floor(81 / 25) = 13 seeds.
 
