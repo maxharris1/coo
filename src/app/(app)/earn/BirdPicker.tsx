@@ -4,7 +4,6 @@ import { useCallback, useEffect, useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import { Bird, type GearId, type Look } from "@/components/Bird";
 import type { SyncPayload } from "@/components/sync";
-import { sameBirdName } from "@/lib/birdName";
 import { config } from "@/lib/config";
 import { lookName } from "../aviary/roommate/roommate";
 import styles from "./BirdPicker.module.css";
@@ -24,21 +23,26 @@ const describe = (bird: PickableBird): string => {
   return worn.length ? `${label}, wearing ${AND.format(worn)}` : label;
 };
 
+const readAloud = (name: string): string =>
+  name
+    .replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+
 export const rowLabels = (birds: PickableBird[]): (string | undefined)[] => {
   const labels: (string | undefined)[] = birds.map(() => undefined);
-  const spoken = birds.map((b) => b.name);
+  const spoken = birds.map((b) => readAloud(b.name));
   for (;;) {
     const clashes = spoken
-      .map((name) =>
-        spoken.flatMap((other, j) => (sameBirdName(other, name) ? [j] : [])),
-      )
+      .map((name) => spoken.flatMap((other, j) => (other === name ? [j] : [])))
       .filter((group, i) => group.length > 1 && group[0] === i);
     if (!clashes.length) return labels;
     for (const group of clashes) {
       group.forEach((i, k) => {
         labels[i] =
           `${labels[i] ?? describe(birds[i])}, ${k + 1} of ${group.length}`;
-        spoken[i] = labels[i];
+        spoken[i] = readAloud(labels[i]);
       });
     }
   }
