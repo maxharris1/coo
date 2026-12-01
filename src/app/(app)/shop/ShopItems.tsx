@@ -179,12 +179,7 @@ function Rows({
       </div>
       <div className={styles.text}>
         <div className={styles.name}>{row.name}</div>
-        <div className={styles.effect}>
-          {row.effect}
-          {row.held !== undefined && (
-            <span className={styles.held}>{row.held} owned</span>
-          )}
-        </div>
+        <div className={styles.effect}>{row.effect}</div>
       </div>
       <Action row={row} onBuy={onBuy} />
       {burst?.itemId === row.itemId && (

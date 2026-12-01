@@ -40,7 +40,7 @@ export function EspressoSheet({
   const { refresh } = useSync();
   const [state, dispatch] = useReducer(purchase, { kind: "idle" });
   const [burst, setBurst] = useState(0);
-  const row = shotRow(seeds, held);
+  const row = shotRow(seeds);
   const { action } = row;
   if (state.kind === "confirming" && action.kind !== "buy")
     dispatch({ type: "cancel" });

@@ -13,7 +13,6 @@ export type ShopRow<A extends RowAction = RowAction> = {
   itemId: string;
   name: string;
   effect: string;
-  held?: number;
   action: A;
 };
 
@@ -121,15 +120,6 @@ export function shopRows(shop: Shop): ShopRows {
     loft: [
       ...shop.loftItems.map((item) => row(item, seeds, loftLabel)),
       ...perch,
-      ...shop.consumables.map(
-        ({ id, name, effect, price, held, affordable }): ShopRow => ({
-          itemId: id,
-          name,
-          effect,
-          held,
-          action: priced(price, affordable, price - seeds),
-        }),
-      ),
     ],
   };
 }
@@ -199,7 +189,7 @@ export function settle(rows: ShopRows, bought: BuyRow): ShopRows {
     (label: (itemId: string) => OwnedLabel) =>
     (row: ShopRow): ShopRow[] => {
       const isBought = row.itemId === bought.itemId;
-      if (isBought && row.held === undefined)
+      if (isBought)
         return row.itemId === "perch"
           ? []
           : [{ ...row, action: { kind: "owned", label: label(row.itemId) } }];
@@ -209,7 +199,7 @@ export function settle(rows: ShopRows, bought: BuyRow): ShopRows {
         ...row,
         action: priced(price, seeds >= price, price - seeds),
       };
-      return [isBought ? { ...repriced, held: (row.held ?? 0) + 1 } : repriced];
+      return [repriced];
     };
   return {
     seeds,

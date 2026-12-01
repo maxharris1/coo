@@ -51,7 +51,6 @@ const shop = (): Shop => ({
   gear: [],
   loftItems: vane ? [vane] : [],
   nextPerch: { number: perch, price: 250, affordable: true, toGo: 0 },
-  consumables: [],
 });
 
 function fakeFetch(url: RequestInfo | URL, init?: RequestInit) {

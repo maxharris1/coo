@@ -89,7 +89,6 @@ const confirming: Purchase = {
     itemId: "espresso",
     name: shot.name,
     effect: shot.effect,
-    held: 2,
     action: { kind: "buy", price: shot.price },
   },
 };
@@ -197,7 +196,6 @@ describe("buying a shot from the sheet (#1047 ac-1, ac-2)", () => {
         itemId: "espresso",
         name: shot.name,
         effect: shot.effect,
-        held: 2,
         action: { kind: "buy", price: shot.price },
       },
     };
@@ -220,7 +218,6 @@ describe("buying a shot from the sheet (#1047 ac-1, ac-2)", () => {
         itemId: "espresso",
         name: shot.name,
         effect: shot.effect,
-        held: 2,
         action: { kind: "buy", price: shot.price },
       },
     };

@@ -11,13 +11,12 @@ if (!SHOT) throw new Error("config/game.json has no espresso consumable");
 
 export const shot = SHOT;
 
-export function shotRow(seeds: number, held: number): ShopRow<PricedAction> {
+export function shotRow(seeds: number): ShopRow<PricedAction> {
   const { id, name, effect, price } = shot;
   return {
     itemId: id,
     name,
     effect,
-    held,
     action: priced(price, seeds >= price, price - seeds),
   };
 }

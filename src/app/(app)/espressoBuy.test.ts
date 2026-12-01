@@ -6,7 +6,7 @@ import { buyItem, type BuyRow } from "./shop/shop";
 const { price } = config.game.consumables.find((c) => c.id === "espresso")!;
 
 const buyable = (): BuyRow => {
-  const row = shotRow(price, 0);
+  const row = shotRow(price);
   if (row.action.kind !== "buy") throw new Error("expected a buy row");
   return { ...row, action: row.action };
 };
@@ -25,15 +25,14 @@ const deps = (fetchImpl: ReturnType<typeof answering>) => ({
 
 describe("the espresso row (#1047 ac-2)", () => {
   it("is buyable at the config price when the player has enough seeds", () => {
-    expect(shotRow(price, 3)).toMatchObject({
+    expect(shotRow(price)).toMatchObject({
       itemId: "espresso",
-      held: 3,
       action: { kind: "buy", price },
     });
   });
 
   it("is short by the missing seeds when the player has too few", () => {
-    expect(shotRow(price - 7, 0).action).toEqual({
+    expect(shotRow(price - 7).action).toEqual({
       kind: "short",
       price,
       toGo: 7,
