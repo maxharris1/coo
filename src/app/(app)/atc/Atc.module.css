@@ -38,6 +38,7 @@
 
 .card {
   position: absolute;
+  z-index: 3;
   left: var(--coo-gutter);
   right: var(--coo-gutter);
   bottom: calc(var(--coo-gutter) + env(safe-area-inset-bottom, 0px));
