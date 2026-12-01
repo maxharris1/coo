@@ -5,7 +5,6 @@ import { Loader } from "@/components/Loader";
 import type { Units } from "@/lib/format";
 import type { FlightsPage } from "@/server/services/flights/list";
 import {
-  birdChips,
   earlierRows,
   filterPast,
   flightsView,
@@ -63,7 +62,7 @@ const SAID: Record<Direction, string> = {
   received: "Received",
 };
 
-const DIRS: Record<PastFilter["dir"], string> = { all: "All", ...SAID };
+const DIRS: Record<PastFilter, string> = { all: "All", ...SAID };
 
 function Badge({ direction }: { direction: Direction }) {
   return (
@@ -193,12 +192,6 @@ export function FlightsView({
     ...earlierRows(list.earlier, nowMs, timeZone, units),
   ];
   const groups = pastGroups(filterPast(past, filter), nowMs, timeZone);
-  const pastBirds = birdChips(past);
-  const toggleBird = (id: string) => {
-    const birds = new Set(filter.birds);
-    if (!birds.delete(id)) birds.add(id);
-    onFilter({ ...filter, birds });
-  };
   return (
     <div className={styles.screen}>
       <header className={styles.header}>
@@ -221,34 +214,15 @@ export function FlightsView({
           role="group"
           aria-label="Filter past flights"
         >
-          {(Object.keys(DIRS) as PastFilter["dir"][]).map((dir) => (
+          {(Object.keys(DIRS) as PastFilter[]).map((dir) => (
             <button
               key={dir}
               type="button"
               className={styles.filter}
-              aria-pressed={filter.dir === dir}
-              onClick={() => onFilter({ ...filter, dir })}
+              aria-pressed={filter === dir}
+              onClick={() => onFilter(dir)}
             >
               {DIRS[dir]}
-            </button>
-          ))}
-        </div>
-      )}
-      {pastBirds.length > 0 && (
-        <div
-          className={styles.filters}
-          role="group"
-          aria-label="Filter by bird"
-        >
-          {pastBirds.map(({ id, name }) => (
-            <button
-              key={id}
-              type="button"
-              className={styles.filter}
-              aria-pressed={filter.birds.has(id)}
-              onClick={() => toggleBird(id)}
-            >
-              {name}
             </button>
           ))}
         </div>

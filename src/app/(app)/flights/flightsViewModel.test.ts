@@ -21,8 +21,6 @@ import {
 } from "@/test/fixtures/plannedFlight";
 import { seedWorld, type Person, type World } from "@/test/seedWorld";
 import {
-  ALL_PAST,
-  birdChips,
   earlierRows,
   filterPast,
   flightsView,
@@ -778,10 +776,9 @@ describe("past filters", () => {
   const ids = (filter: Parameters<typeof filterPast>[1]) =>
     filterPast(rows, filter).map((r) => r.id);
 
-  it("keeps every row under All with no bird picked", () => {
-    expect(ALL_PAST.dir).toBe("all");
-    expect(ALL_PAST.birds.size).toBe(0);
-    expect(ids(ALL_PAST)).toEqual([
+  it("keeps every row under All", () => {
+    expect(rows.find((r) => r.id === "sent-gerald-hop")?.testHop).toBe(true);
+    expect(ids("all")).toEqual([
       "sent-gerald",
       "got-brenda",
       "sent-kevin",
@@ -790,44 +787,11 @@ describe("past filters", () => {
   });
 
   it("keeps only sent or only received rows, test hops included", () => {
-    expect(ids({ ...ALL_PAST, dir: "sent" })).toEqual([
+    expect(ids("sent")).toEqual([
       "sent-gerald",
       "sent-kevin",
       "sent-gerald-hop",
     ]);
-    expect(ids({ ...ALL_PAST, dir: "received" })).toEqual(["got-brenda"]);
-  });
-
-  it("keeps the picked birds and combines them with the direction", () => {
-    expect(ids({ dir: "all", birds: new Set(["b1", "b2"]) })).toEqual([
-      "sent-gerald",
-      "got-brenda",
-      "sent-gerald-hop",
-    ]);
-    expect(ids({ dir: "received", birds: new Set(["b1"]) })).toEqual([]);
-  });
-
-  it("ignores a picked bird once it has no chip, so the list never strands", () => {
-    const gerald = rows.filter((r) => r.flight.bird.id === "b1");
-    expect(
-      filterPast(gerald, { dir: "all", birds: new Set(["b2"]) }).map(
-        (r) => r.id,
-      ),
-    ).toEqual(["sent-gerald", "sent-gerald-hop"]);
-    expect(ids({ dir: "all", birds: new Set(["gone", "b3"]) })).toEqual([
-      "sent-kevin",
-    ]);
-  });
-
-  it("offers one chip per loaded bird only once two or more birds are loaded", () => {
-    expect(birdChips(rows)).toEqual([
-      { id: "b2", name: "Brenda" },
-      { id: "b1", name: "Gerald" },
-      { id: "b3", name: "Kevin" },
-    ]);
-    expect(
-      birdChips(rows.filter((r) => r.flight.bird.id === "b1")),
-    ).toEqual([]);
-    expect(birdChips([])).toEqual([]);
+    expect(ids("received")).toEqual(["got-brenda"]);
   });
 });

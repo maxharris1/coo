@@ -924,28 +924,46 @@ describe("/flights filters", () => {
     expect(html).not.toContain("No flights match these filters.");
   });
 
-  it("offers bird chips only once two or more birds are loaded, and filters by the picked ones", async () => {
+  it("offers only the direction chips, with no bird chips, and filters just the past list", async () => {
+    const sentBrenda = landed("s1", "Brenda", NOW - 3 * HOUR);
     await mount();
-    await answer(page({ landedToday: [admiral] }));
-    expect(chip(shown(), "Admiral Crumbs")).toBe("");
-    await publish([got]);
-    await answer(page({ landedToday: [admiral, got] }));
+    await publish(undefined, [
+      {
+        id: "b-gerald",
+        name: "Gerald",
+        look: "gerald",
+        gear: [],
+        status: "busy",
+        busyKind: "job",
+        busyUntil: NOW + HOUR,
+      },
+    ]);
+    await answer(page({ landedToday: [admiral, got, sentBrenda] }));
+    expect(got.bird.id).not.toBe(sentBrenda.bird.id);
     let html = shown();
-    expect(pressed(html, "Admiral Crumbs")).toBe("false");
-    expect(pressed(html, "Brenda")).toBe("false");
-    await press("Brenda");
+    expect(html).not.toContain("Filter by bird");
+    for (const name of ["Brenda", "Admiral Crumbs", "Gerald"]) {
+      expect(chip(html, name)).toBe("");
+    }
+    expect(["All", "Sent", "Received"].map((t) => pressed(html, t))).toEqual([
+      "true",
+      "false",
+      "false",
+    ]);
+    const before = air(html);
+    for (const id of ["g1", "k1", "d1"]) {
+      expect(card(before, id)).toContain("pin-sill.svg");
+    }
+    expect(before).toContain("Gerald, on an odd job");
+    for (const id of ["a1", "r1", "s1"]) {
+      expect(linkTo(html, id)).toHaveLength(1);
+    }
+    await press("Received");
     html = shown();
-    expect(pressed(html, "Brenda")).toBe("true");
+    expect(pressed(html, "Received")).toBe("true");
     expect(linkTo(html, "r1")).toHaveLength(1);
-    expect(linkTo(html, "a1")).toHaveLength(0);
-    expect(linkTo(air(html), "g1")).toHaveLength(1);
-    await press("Admiral Crumbs");
-    html = shown();
-    for (const id of ["a1", "r1"]) expect(linkTo(html, id)).toHaveLength(1);
-    await press("Brenda");
-    html = shown();
-    expect(pressed(html, "Brenda")).toBe("false");
-    expect(linkTo(html, "r1")).toHaveLength(0);
+    for (const id of ["a1", "s1"]) expect(linkTo(html, id)).toHaveLength(0);
+    expect(air(html)).toBe(before);
   });
 });
 
@@ -970,7 +988,7 @@ describe("/flights layout", () => {
     expect(css).toMatch(/\.doneRows\[hidden\]\s*{[^}]*display:\s*none/);
   });
 
-  it("keeps every chip at least 44 px wide and wraps a long bird name inside the row", () => {
+  it("keeps every direction chip at least 44 px wide and wraps it inside the row", () => {
     const filter = rule("filter");
     expect(filter).toMatch(/min-width:\s*var\(--coo-touch\)/);
     expect(filter).toMatch(/max-width:\s*100%/);

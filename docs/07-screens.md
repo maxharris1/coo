@@ -196,11 +196,9 @@ link. With no flight in the air and no odd job, "In the air" shows the card "No 
 air. Suspiciously quiet." and past flights still list below it. Filters never hide this section.
 
 **Filters.** Under "In the air", once any past flight is loaded, chips read All, Sent and
-Received. All is pressed by default. With two or more birds in the loaded past flights, a
-second row has one chip per bird. Picking birds keeps only their flights, and picking none
-means every bird. The chips filter only the past list. Each chip is a 44 px button with
-`aria-pressed`, a sun fill when pressed and a focus ring. When nothing matches, the past list is
-replaced by the line "No flights match these filters."
+Received. All is pressed by default. The chips filter only the past list. Each chip is a 44 px
+button with `aria-pressed`, a sun fill when pressed and a focus ring. When nothing matches, the
+past list is replaced by the line "No flights match these filters."
 
 **Day groups.** Past flights (landed today and the loaded earlier pages) fall into Today,
 Yesterday, This week (from Monday) and Earlier, by the viewer's local midnights. Empty groups
