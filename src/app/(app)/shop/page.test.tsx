@@ -17,7 +17,6 @@ const SHOP: Shop = {
   gear: [],
   loftItems: [],
   nextPerch: null,
-  consumables: [],
 };
 
 describe("/shop header (ac-1)", () => {

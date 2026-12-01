@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { config } from "@/lib/config";
-import type { ShopRow, ShopRows } from "./shop";
+import { shopRows, type ShopRow, type ShopRows } from "./shop";
 import { ShopItems, type SeedBurst } from "./ShopItems";
 
 const css = readFileSync(
@@ -350,35 +350,21 @@ describe("/shop seed burst (part 4 ac-2)", () => {
 });
 
 describe("/shop espresso shot", () => {
-  const shot: ShopRow = {
-    itemId: "espresso",
-    name: "Espresso shot",
-    effect: "One night of flying",
-    held: 2,
-    action: { kind: "buy", price: 25 },
-  };
-  const card = (row: ShopRow) =>
-    cards(render({ gear: [], loft: [row] }))[0] ?? "";
-
-  it("draws the shot in the loft with its effect, price and how many are owned", () => {
-    const html = card(shot);
-    expect(html).toContain(">Espresso shot<");
-    expect(html).toContain("One night of flying");
-    expect(html).toContain(">2 owned<");
-    expect(html).toMatch(
-      /<button[^>]*aria-label="Buy Espresso shot for 25 seeds"[^>]*>.*<span>25<\/span><\/button>/,
-    );
-    expect(html).toMatch(
-      /<div aria-hidden="true" class="[^"]*tile[^"]*"[^>]*><svg/,
-    );
-  });
-
-  it("shows zero owned to a player who holds none", () => {
-    expect(card({ ...shot, held: 0 })).toContain(">0 owned<");
-  });
-
-  it("shows no owned count on a row that is not held", () => {
-    expect(card({ ...shot, held: undefined })).not.toContain("owned");
+  it("draws no shot row in the loft, even with the cart owned and seeds to spare", () => {
+    const rows = shopRows({
+      seeds: 1000,
+      gear: [],
+      loftItems: config.game.loftItems.map((item) => ({
+        ...item,
+        owned: item.id === "espresso-cart",
+        affordable: true,
+      })),
+      nextPerch: null,
+    });
+    const html = render(rows);
+    expect(html).toContain(">Espresso cart<");
+    expect(html).not.toContain("Espresso shot");
+    expect(html).not.toContain('aria-label="Buy Espresso shot');
   });
 });
 

@@ -44,7 +44,8 @@ feather on its perch in its wing colour. A free room holds a suitcase while a ro
 (tap → `/aviary/roommate`), then an egg in a nest when one is due (tap → `/aviary`), otherwise a
 bare perch. With four perches the fifth room is built but not bought and hangs a "TO LET" sign
 (tap → `/shop`). Each room with a bird, home or away, taps to that bird's page. An owned
-espresso cart is a button ("Espresso cart. See espresso shots") that opens a small espresso sheet:
+espresso cart is a button ("Espresso cart. See espresso shots") that opens a small espresso sheet,
+the only place to buy Espresso shots:
 the shot's name, effect line and price from `config/game.json` `consumables`, "You hold n shots"
 from `me.espressoShots`, Buy and Close. Buy asks the store's question ("Buy the espresso shot
 for 25 seeds?"), buys through `POST /api/shop/buy`, plays the store's seed burst and refreshes
@@ -260,11 +261,10 @@ save on tap.
 
 ### Shop (`/shop`)
 As drawn: balance, "More ways" → Earn, gear list (owned items say "Unlocked"), then "For the
-loft": the rooftop birdbath, flower boxes, weathervane and espresso cart in that order, the
-next perch with "n to go" when short, and the Espresso shot (25 seeds, "One night of flying")
-with "{n} owned" beside its effect, "0 owned" when the player holds none. The shot stays
-buyable after each buy. An owned birdbath says "In the loft". An owned flower box, weathervane
-or espresso cart says "On the roof". Buying asks once: "Buy the rain hat for 180 seeds?"
+loft": the rooftop birdbath, flower boxes, weathervane and espresso cart in that order, then
+the next perch with "n to go" when short. The store sells no Espresso shots. They are bought at
+the espresso cart on Main. An owned birdbath says "In the loft". An owned flower box,
+weathervane or espresso cart says "On the roof". Buying asks once: "Buy the rain hat for 180 seeds?"
 Buying gear the flock already unlocked is refused with "You already unlocked that." and costs
 nothing.
 

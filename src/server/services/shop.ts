@@ -28,8 +28,6 @@ type Purchase =
   | { kind: "loft"; id: string; price: number }
   | { kind: "consumable"; id: ConsumableId; price: number };
 
-type Consumable = Deps["config"]["game"]["consumables"][number];
-
 const CONSUMABLE_RULES = {
   espresso: {
     column: "espresso_shots",
@@ -289,10 +287,6 @@ type ShopLoftItem = Pick<LoftItem, "id" | "name" | "effect" | "price"> & {
   owned: boolean;
   affordable: boolean;
 };
-type ShopConsumable = Pick<Consumable, "id" | "name" | "effect" | "price"> & {
-  held: number;
-  affordable: boolean;
-};
 type NextPerch = {
   number: number;
   price: number;
@@ -304,7 +298,6 @@ export type Shop = {
   gear: ShopGear[];
   loftItems: ShopLoftItem[];
   nextPerch: NextPerch | null;
-  consumables: ShopConsumable[];
 };
 
 const loftOwned: Partial<Record<string, (profile: Profile) => boolean>> = {
@@ -341,20 +334,6 @@ function shopLoftItem(item: LoftItem, profile: Profile): ShopLoftItem {
   };
 }
 
-function shopConsumable(
-  { id, name, effect, price }: Consumable,
-  profile: Profile,
-): ShopConsumable {
-  return {
-    id,
-    name,
-    effect,
-    price,
-    held: profile[CONSUMABLE_RULES[id as ConsumableId].column],
-    affordable: profile.seeds >= price,
-  };
-}
-
 function nextPerch(
   perches: Perches,
   owned: number,
@@ -386,8 +365,5 @@ export async function listShop(
       shopLoftItem(item, profile),
     ),
     nextPerch: nextPerch(deps.config.game.perches, profile.perches, seeds),
-    consumables: deps.config.game.consumables.map((item) =>
-      shopConsumable(item, profile),
-    ),
   };
 }

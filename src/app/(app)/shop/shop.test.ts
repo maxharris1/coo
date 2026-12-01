@@ -61,7 +61,6 @@ const MOCK: Shop = {
     },
   ],
   nextPerch: { number: 5, price: 400, toGo: 100, affordable: false },
-  consumables: [],
 };
 
 const mockGear = (id: string) => {
@@ -479,53 +478,19 @@ describe("completeBuy (part 4 ac-2)", () => {
 });
 
 describe("espresso shots", () => {
-  const ESPRESSO = {
-    id: "espresso",
-    name: "Espresso shot",
-    effect: "One night of flying",
-    price: 25,
-  };
-  const withShots = (seeds: number, held: number): Shop => ({
-    ...MOCK,
-    seeds,
-    consumables: [{ ...ESPRESSO, held, affordable: seeds >= 25 }],
-  });
-  const shotRow = (rows: { loft: ShopRow[] }) =>
-    rows.loft.find((row) => row.itemId === "espresso");
-
-  it("lists the shot in the loft as a buy row with how many are held", () => {
-    expect(shotRow(shopRows(withShots(240, 2)))).toEqual({
-      itemId: "espresso",
-      name: "Espresso shot",
-      effect: "One night of flying",
-      held: 2,
-      action: { kind: "buy", price: 25 },
+  it("never lists a shot row, even with the cart owned and seeds to spare", () => {
+    const rows = shopRows({
+      ...MOCK,
+      seeds: 1000,
+      loftItems: config.game.loftItems.map((item) => ({
+        ...item,
+        owned: item.id === "espresso-cart",
+        affordable: true,
+      })),
     });
-  });
-
-  it("shows the seeds to go when a shot is out of reach", () => {
-    expect(shotRow(shopRows(withShots(10, 0)))?.action).toEqual({
-      kind: "short",
-      price: 25,
-      toGo: 15,
-    });
-  });
-
-  it("keeps the shot buyable after a buy and holds one more", () => {
-    const rows = shopRows(withShots(60, 1));
-    const bought = buyable(rows.loft).find((r) => r.itemId === "espresso")!;
-    const once = settle(rows, bought);
-    expect(once.seeds).toBe(35);
-    expect(shotRow(once)).toMatchObject({
-      held: 2,
-      action: { kind: "buy", price: 25 },
-    });
-    const twice = settle(once, bought);
-    expect(twice.seeds).toBe(10);
-    expect(shotRow(twice)).toMatchObject({
-      held: 3,
-      action: { kind: "short", price: 25, toGo: 15 },
-    });
+    const ids = [...rows.gear, ...rows.loft].map((row) => row.itemId);
+    expect(ids).toContain("espresso-cart");
+    expect(ids).not.toContain("espresso");
   });
 });
 
