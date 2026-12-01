@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { SyncPayload } from "@/components/sync";
 import { config } from "@/lib/config";
 import { greeting } from "@/lib/format";
+import { EspressoSheet } from "./EspressoSheet";
 import type { LoftItem } from "./loftArt";
 import { LoftScene, useReducedMotion } from "./LoftScene";
 import { loftTime, type LoftTime } from "./loftTime";
@@ -140,6 +141,7 @@ export function MainTopView({
 }) {
   const { seeds, timezone } = data.me;
   const { unread } = data;
+  const [espressoOpen, setEspressoOpen] = useState(false);
   const { sky, textColor } = config.loft.times[time];
   return (
     <section
@@ -207,11 +209,18 @@ export function MainTopView({
                   egg={data.egg}
                   items={loftItems(data.me)}
                   time={layer}
+                  onCart={() => setEspressoOpen(true)}
                 />
               </div>
             ),
         )}
       </div>
+      {espressoOpen && (
+        <EspressoSheet
+          held={data.me.espressoShots}
+          onClose={() => setEspressoOpen(false)}
+        />
+      )}
     </section>
   );
 }

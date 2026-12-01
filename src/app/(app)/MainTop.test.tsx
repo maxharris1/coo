@@ -1,11 +1,18 @@
 import { readFileSync } from "node:fs";
-import { act } from "react";
+import {
+  act,
+  Children,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SyncPayload } from "@/components/sync";
 import { config } from "@/lib/config";
-import { useReducedMotion } from "./LoftScene";
+import { EspressoSheet } from "./EspressoSheet";
+import { LoftScene, useReducedMotion } from "./LoftScene";
 import { MainTop, MainTopView, useLoftTime } from "./MainTop";
 import type { LoftTime } from "./loftTime";
 
@@ -30,6 +37,7 @@ type Extra = {
   loftItems?: string[];
   egg?: SyncPayload["egg"];
   loft?: SyncPayload["me"]["loft"];
+  espressoShots?: number;
 };
 
 const data = (
@@ -42,6 +50,7 @@ const data = (
     loftItems = [],
     egg = null,
     loft = null,
+    espressoShots = 0,
   }: Extra = {},
 ) =>
   ({
@@ -52,6 +61,7 @@ const data = (
       perches,
       hasBirdbath,
       loftItems,
+      espressoShots,
     },
     birds,
     unread,
@@ -728,5 +738,79 @@ describe("the hero rechecks the sun and cross-fades (#1056 ac-8)", () => {
     const props = [...keyframes.matchAll(/([\w-]+):/g)].map((m) => m[1]);
     expect(props.length).toBeGreaterThan(0);
     expect(new Set(props)).toEqual(new Set(["opacity"]));
+  });
+});
+
+describe("the espresso cart opens the espresso sheet (#1046 ac-2)", () => {
+  const home = [bird("Gerald")];
+  const CART = 'aria-label="Espresso cart. See espresso shots"';
+  let root: Root | null = null;
+
+  afterEach(async () => {
+    if (root) await act(async () => root!.unmount());
+    root = null;
+    vi.unstubAllGlobals();
+  });
+
+  type Props = { onCart?: () => void; onClose?: () => void; held?: number };
+  const find = (node: ReactNode, type: unknown) => {
+    const walk = (n: ReactNode): ReactElement<Props> | undefined => {
+      if (!isValidElement<Props & { children?: ReactNode }>(n)) return;
+      if (n.type === type) return n;
+      for (const child of Children.toArray(n.props.children)) {
+        const hit = walk(child);
+        if (hit) return hit;
+      }
+    };
+    return walk(node);
+  };
+
+  const mount = async (extra: Extra) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("document", new EventTarget());
+    vi.stubGlobal(
+      "window",
+      Object.assign(new EventTarget(), { HTMLIFrameElement: class {} }),
+    );
+    let out: ReactNode = null;
+    function Probe() {
+      out = MainTopView({
+        data: data(home, 240, 0, extra),
+        nowMs: morning,
+        look: { time: "day", leaving: null },
+      });
+      return null;
+    }
+    root = createRoot(
+      Object.assign(new EventTarget(), {
+        nodeType: 1,
+        tagName: "DIV",
+        ownerDocument: new EventTarget(),
+      }) as unknown as Element,
+    );
+    await act(async () => root!.render(<Probe />));
+    return () => out;
+  };
+
+  it("opens a dialog with the shots held when the owned cart is tapped, and Close removes it", async () => {
+    const top = await mount({ loftItems: ["espresso-cart"], espressoShots: 2 });
+    expect(find(top(), EspressoSheet)).toBeUndefined();
+
+    const onCart = find(top(), LoftScene)?.props.onCart;
+    await act(async () => onCart?.());
+    const sheet = find(top(), EspressoSheet);
+    expect(sheet?.props.held).toBe(2);
+    const html = renderToStaticMarkup(top());
+    expect(html).toMatch(/role="dialog"/);
+    expect(html).toContain(">You hold 2 shots<");
+
+    await act(async () => sheet?.props.onClose?.());
+    expect(find(top(), EspressoSheet)).toBeUndefined();
+    expect(renderToStaticMarkup(top())).not.toMatch(/role="dialog"/);
+  });
+
+  it("draws the cart button only when the cart is owned", () => {
+    expect(renderWith(home, { loftItems: ["espresso-cart"] })).toContain(CART);
+    expect(renderWith(home, {})).not.toContain(CART);
   });
 });
