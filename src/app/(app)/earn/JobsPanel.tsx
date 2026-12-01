@@ -36,6 +36,21 @@ export type RunningJob = {
 export const onJob = (b: Pick<Bird, "status" | "busyKind">) =>
   b.status === "busy" && b.busyKind === "job";
 
+const sendBlock = (jobs: Earn["jobs"], homeCount: number): string | null =>
+  jobs.leftToday === 0
+    ? "That's all the odd jobs for today."
+    : homeCount
+      ? null
+      : "No bird is home right now.";
+
+const canPick = (
+  jobs: Earn["jobs"],
+  birds: Pick<Bird, "id" | "status">[],
+  picking: Picking,
+): boolean =>
+  sendBlock(jobs, birds.filter((b) => b.status === "home").length) === null &&
+  jobs.offers.some((o) => o.id === picking.offerId);
+
 export const runningJobs = (birds: Bird[]): RunningJob[] =>
   birds.filter(onJob).map((b) => ({
     birdId: b.id,
@@ -149,12 +164,7 @@ export function JobsList({
 }) {
   const home = birds.filter((b) => b.status === "home");
   const [only] = home;
-  const reason =
-    jobs.leftToday === 0
-      ? "That's all the odd jobs for today."
-      : only
-        ? null
-        : "No bird is home right now.";
+  const reason = sendBlock(jobs, home.length);
   return (
     <section aria-labelledby="earn-jobs" className={styles.jobs}>
       <div className={styles.jobsHead}>
@@ -209,7 +219,7 @@ export function JobsList({
         </div>
       ))}
       {reason && <p className={styles.jobsReason}>{reason}</p>}
-      {picking && (
+      {picking && canPick(jobs, birds, picking) && (
         <BirdPicker
           birds={home}
           opener={picking.opener}
@@ -252,6 +262,7 @@ export function JobsPanel({
     );
   };
   const birds = data?.birds ?? [];
+  if (picking && !canPick(jobs, birds, picking)) setPicking(null);
   return (
     <>
       <JobsList

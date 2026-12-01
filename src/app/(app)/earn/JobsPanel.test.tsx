@@ -1,18 +1,21 @@
 import { readFileSync } from "node:fs";
 import {
+  act,
   Children,
   isValidElement,
   type ReactElement,
   type ReactNode,
 } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 import { SyncContext, type SyncState } from "@/components/SyncProvider";
 import type { SyncPayload } from "@/components/sync";
 import { ToastProvider } from "@/components/Toasts";
 import type { Earn } from "@/server/services/earn";
+import { descendants, stubDom, type DomNode } from "@/test/fakeDom";
 import {
   FoundList,
   JobsList,
@@ -517,6 +520,119 @@ describe("JobsPanel mounted (ac-1)", () => {
     const markup = render(null);
     expect(markup).toContain("Rush an order slip to the deli on 4th");
     for (const b of buttons(markup)) expect(b).toContain("disabled");
+  });
+});
+
+describe("JobsPanel picker after an in-place refresh (ac-2)", () => {
+  const SYNC = {
+    me: { timezone: "UTC" },
+    serverNow: NOW,
+    birds: [
+      bird({ id: "b-pip", name: "Pip" }),
+      bird({ id: "b-dot", name: "Dot", look: "kevin" }),
+    ],
+  } as unknown as SyncPayload;
+
+  async function mountPanel(jobs: Earn["jobs"]) {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () => new Response("{}", { status: 500 }),
+    );
+    const container = stubDom();
+    vi.stubGlobal("fetch", fetchMock);
+    const root = createRoot(container as unknown as Element);
+    onTestFinished(async () => {
+      await act(async () => root.unmount());
+      vi.unstubAllGlobals();
+    });
+    const render = (jobs: Earn["jobs"], data: SyncPayload = SYNC) =>
+      act(async () =>
+        root.render(
+          <SyncContext.Provider
+            value={{ data, error: null, offsetMs: 0, refresh: () => {} }}
+          >
+            <ToastProvider>
+              <JobsPanel jobs={jobs} found={[]} onChanged={async () => {}} />
+            </ToastProvider>
+          </SyncContext.Provider>,
+        ),
+      );
+    const click = (target: DomNode) =>
+      act(async () => {
+        const event = new Event("click", { bubbles: true, cancelable: true });
+        Object.defineProperty(event, "target", { value: target });
+        container.dispatchEvent(event);
+      });
+    const all = () => descendants(container);
+    const dialog = () => all().find((n) => n.attrs?.role === "dialog");
+    await render(jobs);
+    return { fetchMock, render, click, all, dialog };
+  }
+
+  const ONE_LEFT: Earn["jobs"] = { ...JOBS, leftToday: 1 };
+
+  it.each([
+    ["today's jobs run out", { ...ONE_LEFT, leftToday: 0 }, SYNC],
+    [
+      "the cat job leaves the offers",
+      { ...ONE_LEFT, offers: ONE_LEFT.offers.slice(0, 1) },
+      SYNC,
+    ],
+    [
+      "no bird is home any more",
+      ONE_LEFT,
+      {
+        ...SYNC,
+        birds: SYNC.birds.map((b) => ({
+          ...b,
+          status: "busy",
+          busyKind: "job",
+        })),
+      } as SyncPayload,
+    ],
+  ])(
+    "closes the cat picker and sends nothing when %s",
+    async (_, jobs, data) => {
+      const panel = await mountPanel(ONE_LEFT);
+      const cat = panel
+        .all()
+        .filter(
+          (n) => n.tagName === "BUTTON" && n.textContent === "Send a bird",
+        )[1];
+      await panel.click(cat);
+      const dot = panel.dialog()
+        ? descendants(panel.dialog()!).find((n) => n.textContent === "Dot")
+            ?.parentNode
+        : undefined;
+      expect(dot?.tagName).toBe("BUTTON");
+
+      await panel.render(jobs, data);
+      await panel.click(dot!);
+
+      expect(panel.fetchMock).not.toHaveBeenCalled();
+      expect(panel.dialog() === undefined).toBe(true);
+    },
+  );
+
+  it("still sends the cat job with Dot when the refresh keeps it open", async () => {
+    const panel = await mountPanel(ONE_LEFT);
+    const cat = panel
+      .all()
+      .filter(
+        (n) => n.tagName === "BUTTON" && n.textContent === "Send a bird",
+      )[1];
+    await panel.click(cat);
+    const dot = descendants(panel.dialog()!).find(
+      (n) => n.textContent === "Dot",
+    )?.parentNode;
+
+    await panel.render({ ...ONE_LEFT, offers: [...ONE_LEFT.offers] });
+    await panel.click(dot!);
+
+    expect(panel.fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(panel.fetchMock.mock.calls[0][1]?.body))).toEqual({
+      jobId: "job-cat",
+      birdId: "b-dot",
+    });
   });
 });
 
