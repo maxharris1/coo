@@ -9,8 +9,12 @@ const css = readFileSync(
   new URL("./ShopItems.module.css", import.meta.url),
   "utf8",
 );
-const rule = (cls: string) =>
-  css.match(new RegExp(`\\.${cls}\\s*\\{[^}]*\\}`))?.[0] ?? "";
+const burstCss = readFileSync(
+  new URL("./Burst.module.css", import.meta.url),
+  "utf8",
+);
+const rule = (cls: string, sheet = css) =>
+  sheet.match(new RegExp(`\\.${cls}\\s*\\{[^}]*\\}`))?.[0] ?? "";
 
 const MOCK: ShopRows = {
   seeds: 240,
@@ -331,13 +335,15 @@ describe("/shop seed burst (part 4 ac-2)", () => {
   });
 
   it("sends the seeds right, left and up for 1.8 s", () => {
-    expect(rule("seed")).toMatch(/animation:\s*coo-burst 1\.8s ease-out/);
-    expect(rule("seedL")).toMatch(/animation-name:\s*coo-burst-l/);
-    expect(rule("seedU")).toMatch(/animation-name:\s*coo-burst-u/);
+    expect(rule("seed", burstCss)).toMatch(
+      /animation:\s*coo-burst 1\.8s ease-out/,
+    );
+    expect(rule("seedL", burstCss)).toMatch(/animation-name:\s*coo-burst-l/);
+    expect(rule("seedU", burstCss)).toMatch(/animation-name:\s*coo-burst-u/);
   });
 
   it("plays no burst under prefers-reduced-motion", () => {
-    expect(css).toMatch(
+    expect(burstCss).toMatch(
       /@media \(prefers-reduced-motion: reduce\) \{\s*\.burst \{\s*display: none;/,
     );
   });

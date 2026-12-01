@@ -49,6 +49,24 @@
   border-radius: var(--coo-radius-pill);
 }
 
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tile {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  background: var(--coo-peach);
+  border: var(--coo-line-thin);
+  border-radius: 12px;
+}
+
 .title {
   margin: 0;
   font-family: var(--coo-font-display);
@@ -73,7 +91,6 @@
 .close {
   min-height: 50px;
   box-sizing: border-box;
-  margin-top: 4px;
   padding: 0 14px;
   background: var(--coo-card);
   border: var(--coo-line);
@@ -83,4 +100,36 @@
   font-size: 15px;
   color: var(--coo-ink);
   cursor: pointer;
+}
+
+.buyAt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+
+.buy {
+  min-height: 50px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  background: var(--coo-sun);
+  border: var(--coo-line);
+  border-radius: var(--coo-radius-card);
+  font-family: inherit;
+  font-weight: 900;
+  font-size: 15px;
+  color: var(--coo-ink);
+  cursor: pointer;
+}
+
+.buy:disabled {
+  background: var(--coo-card);
+  color: var(--coo-muted);
+  cursor: default;
+}
+
+.burst {
+  top: 50%;
+  left: 50%;
 }

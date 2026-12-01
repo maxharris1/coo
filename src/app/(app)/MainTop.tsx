@@ -217,6 +217,7 @@ export function MainTopView({
       </div>
       {espressoOpen && (
         <EspressoSheet
+          seeds={seeds}
           held={data.me.espressoShots}
           onClose={() => setEspressoOpen(false)}
         />

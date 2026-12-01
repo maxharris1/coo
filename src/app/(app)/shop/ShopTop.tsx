@@ -3,6 +3,7 @@ import styles from "./ShopTop.module.css";
 
 export const INK = "#2A2140";
 export const SUN = "#FFC93C";
+export const CARD = "#FFFBF0";
 
 export function SeedIcon({ size, fill }: { size: number; fill: string }) {
   return (

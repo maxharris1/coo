@@ -9,8 +9,34 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { config } from "@/lib/config";
 import { EspressoSheet } from "./EspressoSheet";
+import type { Purchase } from "./shop/shop";
+import { CupIcon } from "./shop/CupIcon";
 
 const shot = config.game.consumables.find((c) => c.id === "espresso")!;
+
+const env = vi.hoisted(() => ({
+  start: null as Purchase | null,
+  refresh: vi.fn(),
+  toast: vi.fn(),
+}));
+
+vi.mock("@/components/SyncProvider", () => ({
+  useSync: () => ({ refresh: env.refresh }),
+}));
+
+vi.mock("@/components/Toasts", () => ({ useToast: () => env.toast }));
+
+vi.mock("react", async (actual) => {
+  const react = await actual<typeof import("react")>();
+  return {
+    ...react,
+    useReducer: ((reducer: never, initial: Purchase) =>
+      react.useReducer(
+        reducer,
+        env.start ?? initial,
+      )) as typeof react.useReducer,
+  };
+});
 
 type El = ReactElement<{
   children?: ReactNode;
@@ -30,15 +56,17 @@ function find(node: ReactNode, hit: (el: El) => boolean): El | undefined {
   return undefined;
 }
 
-const html = (held: number) =>
-  renderToStaticMarkup(<EspressoSheet held={held} onClose={() => {}} />)
+const html = (held: number, seeds = shot.price) =>
+  renderToStaticMarkup(
+    <EspressoSheet seeds={seeds} held={held} onClose={() => {}} />,
+  )
     .replaceAll("&#x27;", "'")
     .replaceAll("&quot;", '"');
 
 const tree = (onClose = vi.fn()) => {
   let out: ReactNode = null;
   function Probe() {
-    out = EspressoSheet({ held: 2, onClose });
+    out = EspressoSheet({ seeds: shot.price, held: 2, onClose });
     return null;
   }
   renderToStaticMarkup(<Probe />);
@@ -83,6 +111,8 @@ const focusFallsTo = (el: unknown) =>
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  vi.clearAllMocks();
+  env.start = null;
 });
 
 describe("the espresso sheet (#1046 ac-2)", () => {
@@ -105,16 +135,102 @@ describe("the espresso sheet (#1046 ac-2)", () => {
     expect(html(0)).toContain(">You hold 0 shots<");
   });
 
-  it("offers no way to buy yet", () => {
-    expect(html(2)).not.toMatch(/>Buy/);
-  });
-
   it("uses only tokens for colour in its stylesheet", () => {
     const css = readFileSync(
       new URL("./EspressoSheet.module.css", import.meta.url),
       "utf8",
     );
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(/i);
+  });
+});
+
+const buyButton = (out: string) =>
+  out.match(/<button[^>]*aria-label="Buy [^"]*"[^>]*>[^<]*<\/button>/)?.[0];
+
+describe("buying a shot from the sheet (#1047 ac-1, ac-2)", () => {
+  it("offers Buy at the shot's price when the player has enough seeds", () => {
+    const button = buyButton(html(2, shot.price));
+    expect(button).toContain(
+      `aria-label="Buy ${shot.name} for ${shot.price} seeds"`,
+    );
+    expect(button).toContain(">Buy</button>");
+    expect(button).not.toContain("disabled");
+  });
+
+  it("disables Buy with the store's n to go wording when seeds are short", () => {
+    const button = buyButton(html(2, shot.price - 4));
+    expect(button).toContain("disabled");
+    expect(button).toContain(">4 to go</button>");
+    expect(button).toContain(`aria-label="Buy ${shot.name}, 4 to go"`);
+  });
+
+  it("asks the store's confirm question before buying", () => {
+    expect(html(2)).not.toContain("Buy it");
+    env.start = {
+      kind: "confirming",
+      row: {
+        itemId: "espresso",
+        name: shot.name,
+        effect: shot.effect,
+        held: 2,
+        action: { kind: "buy", price: shot.price },
+      },
+    };
+    const out = html(2);
+    expect(out).toContain(
+      `Buy the ${shot.name.toLowerCase()} for ${shot.price} seeds?`,
+    );
+    expect(out).toContain(">Buy it</button>");
+    expect(out).toContain(">Not now</button>");
+  });
+
+  it("posts espresso to the store on confirm, then refreshes sync", async () => {
+    const fetchImpl = vi.fn<
+      (url: string, init?: RequestInit) => Promise<Response>
+    >(async () => Response.json({ me: {}, closet: [] }));
+    vi.stubGlobal("fetch", fetchImpl);
+    env.start = {
+      kind: "confirming",
+      row: {
+        itemId: "espresso",
+        name: shot.name,
+        effect: shot.effect,
+        held: 2,
+        action: { kind: "buy", price: shot.price },
+      },
+    };
+    const confirm = find(
+      tree().node,
+      (el) =>
+        typeof (el.props as { onConfirm?: unknown }).onConfirm === "function",
+    )?.props as { onConfirm: () => void } | undefined;
+    confirm?.onConfirm();
+    await vi.waitFor(() => expect(env.refresh).toHaveBeenCalledOnce());
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe("/api/shop/buy");
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      itemId: "espresso",
+      price: shot.price,
+    });
+    expect(env.toast).not.toHaveBeenCalled();
+  });
+});
+
+describe("the sheet shares the store's art (#1047 ac-3)", () => {
+  const source = (file: string) =>
+    readFileSync(new URL(file, import.meta.url), "utf8");
+
+  it("draws the store's cup icon", () => {
+    expect(html(2)).toContain(renderToStaticMarkup(<CupIcon />));
+  });
+
+  it("imports the cup icon and the seed burst from the store rather than copying them", () => {
+    for (const file of ["./EspressoSheet.tsx", "./shop/ShopItems.tsx"]) {
+      const code = source(file);
+      expect(code).toMatch(/import \{ Burst \} from "\.(\/shop)?\/Burst"/);
+      expect(code).toMatch(/import \{ CupIcon \} from "\.(\/shop)?\/CupIcon"/);
+      expect(code).not.toMatch(/function (Burst|CupIcon)\b/);
+    }
   });
 });
 

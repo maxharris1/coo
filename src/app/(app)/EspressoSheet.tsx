@@ -1,25 +1,57 @@
-import { useCallback, useId, useLayoutEffect, useRef } from "react";
-import { config } from "@/lib/config";
+import {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
+import { useSync } from "@/components/SyncProvider";
+import { useToast } from "@/components/Toasts";
+import { buyShot, shot, shotRow } from "./espressoBuy";
 import styles from "./EspressoSheet.module.css";
+import { Burst } from "./shop/Burst";
+import { ConfirmBuy } from "./shop/ConfirmBuy";
+import { CupIcon } from "./shop/CupIcon";
+import { buyItem, purchase, toGoLine } from "./shop/shop";
 
-const SHOT = config.game.consumables.find((c) => c.id === "espresso");
-if (!SHOT) throw new Error("config/game.json has no espresso consumable");
-const { name, effect, price } = SHOT;
+const { name, effect, price } = shot;
 
 const FOCUSABLE = "button, a[href], [tabindex]:not([tabindex='-1'])";
 
 export function EspressoSheet({
+  seeds,
   held,
   onClose,
 }: {
+  seeds: number;
   held: number;
   onClose: () => void;
 }) {
   const titleId = useId();
+  const toast = useToast();
+  const { refresh } = useSync();
+  const [state, dispatch] = useReducer(purchase, { kind: "idle" });
+  const [burst, setBurst] = useState(0);
+  const row = shotRow(seeds, held);
+  const { action } = row;
   const close = useRef(onClose);
   useLayoutEffect(() => {
     close.current = onClose;
   });
+
+  const onConfirm = async () => {
+    if (state.kind !== "confirming") return;
+    dispatch({ type: "confirm" });
+    await buyShot(state.row, {
+      buy: buyItem,
+      refresh,
+      toast,
+      burst: () => setBurst((n) => n + 1),
+    });
+    dispatch({ type: "settled" });
+  };
+
   const mountDialog = useCallback((el: HTMLDivElement) => {
     const opener = document.activeElement as HTMLElement | null;
     el.focus();
@@ -81,17 +113,52 @@ export function EspressoSheet({
         className={styles.sheet}
       >
         <span aria-hidden="true" className={styles.grab} />
-        <h2 id={titleId} className={styles.title}>
-          {name}
-        </h2>
+        <div className={styles.head}>
+          <span aria-hidden="true" className={styles.tile}>
+            <CupIcon />
+          </span>
+          <h2 id={titleId} className={styles.title}>
+            {name}
+          </h2>
+        </div>
         <p className={styles.line}>{effect}</p>
         <p className={styles.price}>{`${price} seeds`}</p>
         <p className={styles.line}>
           {`You hold ${held} ${held === 1 ? "shot" : "shots"}`}
         </p>
+        <div className={styles.buyAt}>
+          {action.kind === "buy" ? (
+            <button
+              type="button"
+              aria-label={`Buy ${name} for ${price} seeds`}
+              className={styles.buy}
+              onClick={() => dispatch({ type: "tap", row: { ...row, action } })}
+            >
+              Buy
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled
+              aria-label={`Buy ${name}, ${toGoLine(action.toGo)}`}
+              className={styles.buy}
+            >
+              {toGoLine(action.toGo)}
+            </button>
+          )}
+          {burst > 0 && <Burst key={burst} className={styles.burst} />}
+        </div>
         <button type="button" className={styles.close} onClick={onClose}>
           Close
         </button>
+        {state.kind !== "idle" && (
+          <ConfirmBuy
+            row={state.row}
+            busy={state.kind === "buying"}
+            onConfirm={() => void onConfirm()}
+            onCancel={() => dispatch({ type: "cancel" })}
+          />
+        )}
       </div>
     </div>
   );

@@ -1,11 +1,11 @@
 import type { ReactElement } from "react";
 import { GearIcon } from "@/components/GearIcon";
 import { isGearId } from "@/lib/game/gear";
-import type { BuyRow, ShopRow } from "./shop";
+import { toGoLine, type BuyRow, type ShopRow } from "./shop";
 import styles from "./ShopItems.module.css";
-import { INK, SUN, SeedIcon } from "./ShopTop";
-
-const CARD = "#FFFBF0";
+import { Burst } from "./Burst";
+import { CupIcon } from "./CupIcon";
+import { CARD, INK, SUN, SeedIcon } from "./ShopTop";
 
 export type SeedBurst = { itemId: string; seq: number };
 
@@ -92,46 +92,6 @@ function PerchIcon() {
   );
 }
 
-function CupIcon() {
-  return (
-    <svg width="38" height="38" viewBox="0 0 32 32">
-      <path
-        d="M7 13 H22 V20 Q22 26 14.5 26 Q7 26 7 20 Z"
-        fill={CARD}
-        stroke={INK}
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M22 15 H24.5 Q27 15 27 17.5 Q27 20 24.5 20 H22"
-        fill="none"
-        stroke={INK}
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M9.4 15.6 H19.6"
-        stroke="#D99A6C"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <path
-        d="M5 29 H24"
-        stroke={INK}
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M11 10 q2 -2.5 0 -5 M16 10 q2 -2.5 0 -5"
-        fill="none"
-        stroke={INK}
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 const LOFT_ICONS: Partial<Record<string, () => ReactElement>> = {
   birdbath: BirdbathIcon,
   perch: PerchIcon,
@@ -191,26 +151,10 @@ function Action({
             <SeedIcon size={16} fill={SUN} />
             <span>{action.price}</span>
           </div>
-          <div className={styles.toGo}>{action.toGo} to go</div>
+          <div className={styles.toGo}>{toGoLine(action.toGo)}</div>
         </div>
       );
   }
-}
-
-function Burst() {
-  return (
-    <span aria-hidden="true" className={styles.burst}>
-      <span className={styles.seed}>
-        <SeedIcon size={16} fill={SUN} />
-      </span>
-      <span className={`${styles.seed} ${styles.seedL}`}>
-        <SeedIcon size={16} fill={SUN} />
-      </span>
-      <span className={`${styles.seed} ${styles.seedU}`}>
-        <SeedIcon size={16} fill={SUN} />
-      </span>
-    </span>
-  );
 }
 
 function Rows({
@@ -243,13 +187,15 @@ function Rows({
         </div>
       </div>
       <Action row={row} onBuy={onBuy} />
-      {burst?.itemId === row.itemId && <Burst key={burst.seq} />}
+      {burst?.itemId === row.itemId && (
+        <Burst key={burst.seq} className={styles.burstAt} />
+      )}
     </li>
   ));
   if (orphan)
     items.push(
       <li key={orphan.itemId} aria-hidden="true" className={styles.vacated}>
-        <Burst key={orphan.seq} />
+        <Burst key={orphan.seq} className={styles.burstAt} />
       </li>,
     );
   return <ul className={styles.rows}>{items}</ul>;

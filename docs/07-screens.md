@@ -46,8 +46,10 @@ bare perch. With four perches the fifth room is built but not bought and hangs a
 (tap → `/shop`). Each room with a bird, home or away, taps to that bird's page. An owned
 espresso cart is a button ("Espresso cart. See espresso shots") that opens a small espresso sheet:
 the shot's name, effect line and price from `config/game.json` `consumables`, "You hold n shots"
-from `me.espressoShots`, and Close. The sheet closes from Close, the backdrop or Escape and keeps
-focus inside while open. Shots are still bought in the store. The scene moves
+from `me.espressoShots`, Buy and Close. Buy asks the store's question ("Buy the espresso shot
+for 25 seeds?"), buys through `POST /api/shop/buy`, plays the store's seed burst and refreshes
+sync. Short of seeds, Buy is disabled and reads "n to go". The sheet closes from Close, the
+backdrop or Escape and keeps focus inside while open. The scene moves
 gently: the clouds drift slowly back and forth, and each awake bird plays a one-shot idle (hop,
 preen, ruffle, look around, wing stretch, coo bob) on its own timer with rests of several seconds
 between, never leaving its perch. Sleeping birds play no idles. With reduced motion on, all of it
