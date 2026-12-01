@@ -97,21 +97,18 @@ export function startAtcMap({
         birds.set(key, { marker, bird });
       }
 
-      if (!fitted) {
+      const [first, ...rest] = [
+        ...view.lofts,
+        ...view.birds.map((b) => placeBird(b, now)),
+      ];
+      if (!fitted && first) {
         fitted = true;
-        const points = [
-          ...view.lofts,
-          ...view.birds.map((b) => placeBird(b, now)),
-        ];
-        const [first, ...rest] = points;
-        if (first) {
-          const bounds = new lib.LngLatBounds(
-            [first.lon, first.lat],
-            [first.lon, first.lat],
-          );
-          for (const p of rest) bounds.extend([p.lon, p.lat]);
-          m.fitBounds(bounds, FIT);
-        }
+        const bounds = new lib.LngLatBounds(
+          [first.lon, first.lat],
+          [first.lon, first.lat],
+        );
+        for (const p of rest) bounds.extend([p.lon, p.lat]);
+        m.fitBounds(bounds, FIT);
       }
 
       const { lng, lat } = m.getCenter();

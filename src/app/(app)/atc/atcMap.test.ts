@@ -124,10 +124,12 @@ describe("startAtcMap", () => {
     expect(map().eased).toBe(0);
   });
 
-  it("does not fit an empty sky, then fits nothing later either", () => {
+  it("waits for the first poll with anything on it before fitting", () => {
     atc.show({ lofts: [], birds: [] }, elementFor);
-    atc.show(VIEW, elementFor);
     expect(map().fits).toEqual([]);
+    atc.show(VIEW, elementFor);
+    atc.show(VIEW, elementFor);
+    expect(map().fits).toHaveLength(1);
   });
 
   it("adds and removes markers as polls change (ac-5)", () => {
