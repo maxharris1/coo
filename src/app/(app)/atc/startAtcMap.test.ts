@@ -11,7 +11,7 @@ import {
 } from "@/test/fakeMapLibre";
 import type { AtcView } from "@/server/services/atc/get";
 import { placeBird } from "./atcModel";
-import { startAtcMap, type AtcMap } from "./atcMap";
+import { startAtcMap, type AtcMap } from "./startAtcMap";
 import { DEPART, FLIGHT, JOB, VIEW } from "./fixtures.testkit";
 
 class AtcFakeMap extends FakeMap {

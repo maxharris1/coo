@@ -9,7 +9,7 @@ import { config } from "@/lib/config";
 import type { AtcView } from "@/server/services/atc/get";
 import styles from "./Atc.module.css";
 import { birdKey, loftKey, placeBird } from "./atcModel";
-import { startAtcMap, type AtcMap as AtcMapHandle } from "./atcMap";
+import { startAtcMap, type AtcMap as AtcMapHandle } from "./startAtcMap";
 import { startAtcPoll } from "./atcPoll";
 
 const UNREACHABLE = "We could not reach the loft. Try again.";

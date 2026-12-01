@@ -162,6 +162,11 @@ const ROWS: Row[] = [
     ],
   },
   {
+    screen: "ATC error pill",
+    file: "app/(app)/atc/Atc.module.css",
+    chain: [at("app/(app)/atc/Atc.module.css", "error", "top")],
+  },
+  {
     screen: "Toasts",
     file: "components/Toasts.module.css",
     chain: [at("components/Toasts.module.css", "stack", "top")],
