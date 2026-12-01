@@ -56,7 +56,7 @@ type FlightRow = BirdColumns & {
   to_lat: number;
   to_lon: number;
   plan: FlightPlan;
-  arrive_at: Date;
+  arrive_at: Date | null;
   owner_handle: string;
   counterpart_handle: string | null;
   guest_name: string | null;
@@ -96,7 +96,7 @@ function toFlight(r: FlightRow): AtcFlight {
     from: snap(r.from_lat, r.from_lon),
     to: snap(r.to_lat, r.to_lon),
     plan: r.plan,
-    arriveAt: r.arrive_at.getTime(),
+    arriveAt: r.arrive_at?.getTime() ?? r.plan.arriveAtMs,
     sender,
     receiver,
   };
@@ -138,7 +138,7 @@ export async function getAtc(
        join profiles o on o.id = f.owner_id
        left join profiles c on c.id = f.counterpart_id
        left join guest_links g on g.id = f.guest_link_id
-       where f.status = 'flying' and f.plan is not null and f.arrive_at is not null
+       where f.status = 'flying' and f.plan is not null
        order by f.id`,
     ),
     deps.db.query<JobRow>(

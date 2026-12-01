@@ -499,4 +499,29 @@ describe("GET /api/atc birds", () => {
     ).toEqual([]);
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
   });
+
+  it("takes arriveAt from the plan when a flying flight has no arrive_at", async () => {
+    await makeNetwork();
+    const delivery = await insertPlannedDelivery(
+      deps.db,
+      world,
+      deps.clock.now(),
+      { from: world.rosa, to: world.priya },
+    );
+    await deps.db.query("update flights set arrive_at = null where id = $1", [
+      delivery.flightId,
+    ]);
+
+    const { status, json } = await client().get({}, await jarOf("max"));
+
+    expect(status).toBe(200);
+    expect(json.birds).toEqual([
+      expect.objectContaining({
+        id: delivery.flightId,
+        arriveAt: delivery.arriveAtMs,
+        sender: "rosa",
+        receiver: "priya",
+      }),
+    ]);
+  });
 });
