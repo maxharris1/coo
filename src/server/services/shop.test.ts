@@ -14,6 +14,7 @@ import type { UserId } from "@/server/ports/auth";
 import { config } from "@/lib/config";
 import { toBirdRecord, type Row } from "@/server/rows";
 import { makeTestDeps, type TestDeps } from "@/test/deps";
+import { ownCart } from "@/test/fixtures/espresso";
 import { seedWorld, type World } from "@/test/seedWorld";
 import { buy } from "./shop";
 
@@ -557,7 +558,40 @@ describe("buy espresso", () => {
     actionId: crypto.randomUUID(),
   });
 
+  it("sells the cart, then a shot", async () => {
+    await setSeeds(max, LISTED.get("espresso-cart")! + 25);
+    await buy(deps, max, item("espresso-cart"));
+    const result = await buy(deps, max, espresso());
+    expect(result.me).toMatchObject({
+      seeds: 0,
+      espressoShots: 1,
+      loftItems: ["espresso-cart"],
+    });
+    expect(await shots(max)).toBe(1);
+  });
+
+  it("refuses a shot without the espresso cart as conflict and spends nothing", async () => {
+    await setSeeds(max, 100);
+    const before = await wallet(max);
+    expect(before.loft_items).not.toContain("espresso-cart");
+    await expect(buy(deps, max, espresso())).rejects.toMatchObject({
+      code: "conflict",
+      message: "You need the espresso cart to buy espresso.",
+    });
+    expect(await wallet(max)).toEqual(before);
+    expect(await shots(max)).toBe(0);
+    expect(await shopRefs(max)).toEqual([]);
+  });
+
+  it("refuses a shot when another player owns the cart but the caller does not", async () => {
+    await setSeeds(max, 100);
+    await ownCart(deps.db, world.priya.id);
+    expect(await refusal(buy(deps, max, espresso()))).toBe("conflict");
+    expect(await shots(max)).toBe(0);
+  });
+
   it("sells a shot as often as asked, 25 seeds each, through the ledger", async () => {
+    await ownCart(deps.db, max);
     await setSeeds(max, 60);
     const shotA = espresso();
     const shotB = espresso();
@@ -579,6 +613,7 @@ describe("buy espresso", () => {
   });
 
   it("charges and stocks a replayed shot once", async () => {
+    await ownCart(deps.db, max);
     await setSeeds(max, 60);
     const input = { ...espresso(), actionId: crypto.randomUUID() };
     const first = await buy(deps, max, input);
@@ -591,6 +626,7 @@ describe("buy espresso", () => {
   });
 
   it("refuses a shot at 24 seeds as insufficient_seeds and changes nothing", async () => {
+    await ownCart(deps.db, max);
     await setSeeds(max, 24);
     const before = await wallet(max);
     await expect(buy(deps, max, espresso())).rejects.toMatchObject({
@@ -602,6 +638,7 @@ describe("buy espresso", () => {
   });
 
   it("refuses a shot at the wrong price as conflict and charges nothing", async () => {
+    await ownCart(deps.db, max);
     await setSeeds(max, 100);
     const before = await wallet(max);
     expect(await refusal(buy(deps, max, espresso(20)))).toBe("conflict");
@@ -610,6 +647,7 @@ describe("buy espresso", () => {
   });
 
   it("stocks only the caller's shots", async () => {
+    await ownCart(deps.db, max);
     await setSeeds(max, 100);
     const other = world.priya.id;
     await buy(deps, max, espresso());

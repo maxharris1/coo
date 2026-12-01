@@ -13,7 +13,7 @@ import { makeTestDeps, type TestDeps } from "@/test/deps";
 import { geoClient } from "@/test/geoRoute";
 import { addDelivery, HOUR_MS } from "@/test/fixtures/flights";
 import { addNote } from "@/test/fixtures/notes";
-import { setShots, shotsOf } from "@/test/fixtures/espresso";
+import { ownCart, setShots, shotsOf } from "@/test/fixtures/espresso";
 import { FakeClock } from "@/test/fakes/clock";
 import { seedWorld, type World } from "@/test/seedWorld";
 import { block, setShows, unfriend } from "@/server/services/friends";
@@ -504,23 +504,30 @@ describe("send with espresso", () => {
   const roosts = (plan: FlightPlan) =>
     plan.segments.filter((s) => s.kind === "roost");
 
-  it("spends one shot and flies through the first night", async () => {
-    await setShots(deps.db, max, 1);
+  it.each([
+    ["without", false],
+    ["with", true],
+  ])(
+    "spends one shot and flies through the first night %s the espresso cart",
+    async (_, cart) => {
+      if (cart) await ownCart(deps.db, max);
+      await setShots(deps.db, max, 1);
 
-    const { flights } = await sendWithEspresso(true);
+      const { flights } = await sendWithEspresso(true);
 
-    expect(await shotsOf(deps.db, max)).toBe(0);
-    const row = await storedFlight(flights[0].id);
-    const until = espressoUntil(row.input);
-    expect(until).not.toBeNull();
-    expect(row.input.nightFlightUntilMs).toBe(until);
-    expect(roosts(row.plan).filter((s) => s.startMs < until!)).toEqual([]);
-    expect(row.plan.segments[0]).toMatchObject({
-      kind: "fly",
-      startMs: TEN_PM,
-    });
-    expect(row.plan).toEqual(computeFlightPlan(row.input));
-  });
+      expect(await shotsOf(deps.db, max)).toBe(0);
+      const row = await storedFlight(flights[0].id);
+      const until = espressoUntil(row.input);
+      expect(until).not.toBeNull();
+      expect(row.input.nightFlightUntilMs).toBe(until);
+      expect(roosts(row.plan).filter((s) => s.startMs < until!)).toEqual([]);
+      expect(row.plan.segments[0]).toMatchObject({
+        kind: "fly",
+        startMs: TEN_PM,
+      });
+      expect(row.plan).toEqual(computeFlightPlan(row.input));
+    },
+  );
 
   it("refuses a send that needs a shot when none are left and consumes nothing", async () => {
     const before = await counts();
