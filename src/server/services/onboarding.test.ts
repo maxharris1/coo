@@ -254,6 +254,44 @@ describe("onboard: bad input is invalid and writes nothing (ac-4)", () => {
   });
 });
 
+describe("onboard: bird names with invisible characters are invalid", () => {
+  it.each([
+    ["a zero-width space", "Sky\u200bBlue"],
+    ["a zero-width non-joiner", "Sky\u200cBlue"],
+    ["a zero-width joiner", "Sky\u200dBlue"],
+    ["a word joiner", "Sky\u2060Blue"],
+    ["a byte order mark", "Sky\ufeffBlue"],
+    ["a newline", "Sky\nBlue"],
+    ["a tab", "Sky\tBlue"],
+    ["a zero-width space and a newline", "Sky\u200b\nBlue"],
+    ["a lone variation selector", "Sky\ufe0fBlue"],
+  ])("rejects a bird name with %s", async (_, name) => {
+    const user = await newUser();
+    await expect(
+      onboard(deps, user, { ...BODY, bird: { ...BODY.bird, name } }),
+    ).rejects.toMatchObject({ code: "invalid", message: "bird.name" });
+    const r = await rows(user);
+    expect(Object.values(r).every((t) => t.length === 0)).toBe(true);
+  });
+});
+
+describe("onboard: visible bird names are still accepted", () => {
+  it.each([
+    ["plain words", "Gerald"],
+    ["single spaces", "Sky Blue Pip"],
+    ["accented letters", "Zoë Andrés"],
+    ["a visible emoji", "Pip 🐦"],
+    ["an emoji with a variation selector", "Pip ❤️"],
+    ["a joined emoji sequence", "Pip 👩‍👩‍👧"],
+  ])("accepts %s", async (_, name) => {
+    const result = await onboard(deps, await newUser(), {
+      ...BODY,
+      bird: { ...BODY.bird, name },
+    });
+    expect(result.birds[0].name).toBe(name);
+  });
+});
+
 describe("onboard: one person's onboarding never touches another's rows", () => {
   it("leaves A's account untouched when B onboards", async () => {
     const a = await newUser();

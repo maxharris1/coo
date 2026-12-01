@@ -44,11 +44,15 @@ function isTimeZone(tz: string): boolean {
 
 const codePointLength = (s: string) => [...s].length;
 
+const RGI_EMOJI = new RegExp(String.raw`\p{RGI_Emoji}`, "gv");
+const INVISIBLE = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/u;
+const hasInvisible = (s: string) => INVISIBLE.test(s.replace(RGI_EMOJI, ""));
+
 export const displayName = (max: number) =>
   z
     .string()
     .trim()
-    .refine((s) => !s.includes("\u0000"))
+    .refine((s) => !hasInvisible(s))
     .refine((s) => codePointLength(s) >= 1 && codePointLength(s) <= max)
     .refine((s) => !isBlocked(s));
 
