@@ -249,6 +249,7 @@ with `invalid` ("Espresso is for sending now.").
 |---|---|
 | `POST /api/cron/tick` | Needs `Authorization: Bearer CRON_SECRET`. Runs the tick. Returns counts |
 | `POST /api/dev/clock` | Not in production. `{ addMs }` or `{ toFlight: id }` (jump to one second after that flight's next segment ends) or `{ reset: true }`, each with `ref` (a uuid per operation, so a retry applies once) |
+| `GET /api/atc` | Signed in, onboarded and an admin (a handle in `config/admins.json`). Returns `{ lofts: { id, handle, lat, lon }[], birds: [] }`: one entry per profile with an active roost (travel when on, else home), snapped, ordered by handle. Profiles with no roost are left out. `not_found` to anyone who is not an admin. See `docs/12-security-privacy.md`, Location item 7 |
 | `POST /api/dev/grant` | Not in production. `{ seeds, ref }`. `ref` is a uuid per grant, so a retry pays once |
 
 ## The claim pattern
