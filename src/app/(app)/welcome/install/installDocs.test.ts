@@ -1,8 +1,13 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { detectPlatform } from "@/lib/platform";
 import { snapshot, UA } from "@/test/fixtures/platform";
-import { installFlow, installStep } from "./installFlow";
+import { useInstall } from "./Install";
+import { installFlow, installStep, type InstallState } from "./installFlow";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
 const doc = (name: string) =>
   readFileSync(
@@ -93,5 +98,55 @@ describe("Home screen install docs on Android", () => {
     expect(
       installStep(detectPlatform(snapshot(ua, { hasInstallPrompt: true }))),
     ).toEqual({ kind: "prompt" });
+  });
+});
+
+async function mountAfterEarlyPrompt(userAgent: string) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("navigator", { userAgent, maxTouchPoints: 5 });
+  vi.stubGlobal(
+    "window",
+    Object.assign(new EventTarget(), {
+      HTMLIFrameElement: class {},
+      matchMedia: () => ({ matches: false }),
+      sessionStorage: { getItem: () => null, setItem() {} },
+    }),
+  );
+  vi.stubGlobal("document", new EventTarget());
+  window.dispatchEvent(new Event("beforeinstallprompt", { cancelable: true }));
+  let state: InstallState = { kind: "detecting" };
+  const Probe = () => {
+    state = useInstall().state;
+    return null;
+  };
+  const container = Object.assign(new EventTarget(), {
+    nodeType: 1,
+    nodeName: "DIV",
+    tagName: "DIV",
+    ownerDocument: document,
+  });
+  const root = createRoot(container as unknown as Element);
+  onTestFinished(async () => {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+  await act(async () => root.render(createElement(Probe)));
+  return state;
+}
+
+describe("Home screen install docs on a prompt fired before the page mounts", () => {
+  it.each([
+    ["Chrome", "waiting"],
+    ["Firefox", "skip"],
+  ])("useInstall on Android %s ignores it: %s", async (name, kind) => {
+    const state = await mountAfterEarlyPrompt(ANDROID[name]);
+    expect(state.kind).toBe(kind);
+  });
+
+  it.each([
+    ["docs/10-notifications.md", notifications],
+    ["docs/07-screens.md", screens],
+  ])("%s ties no browser to whether the prompt already fired", (_, text) => {
+    expect(text).not.toMatch(/\bfired\b/i);
   });
 });

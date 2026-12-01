@@ -20,9 +20,8 @@ opened from the home screen, so every new sign-up sees install right after namin
   same guide serves `/welcome/install` and Settings.
 - **Android Chromium browsers: the button.** Android browsers whose user agent carries `Chrome/`
   (Chrome, Edge, Samsung Internet, Opera and other Chromium browsers) wait for the install prompt.
-  Any Android browser that has already fired it when the page detects the platform gets the button
-  at once. Capture `beforeinstallprompt` (`preventDefault`, keep the event) and show one Install
-  button that calls `prompt()`. `userChoice` "accepted" or an `appinstalled` event finishes. If no event arrives within 2.5 seconds, or the person dismisses
+  Capture `beforeinstallprompt` (`preventDefault`, keep the event) and show one Install button
+  that calls `prompt()`. `userChoice` "accepted" or an `appinstalled` event finishes. If no event arrives within 2.5 seconds, or the person dismisses
   the prompt, show "Tap your browser's menu, then Install app" in place of the button, and keep
   the heading and skip link. A late event brings the button back. The page never moves on by
   itself while it waits.
@@ -47,8 +46,8 @@ opened from the home screen, so every new sign-up sees install right after namin
   [WebKit, third-party browser support](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)),
   but Coo guides only the Safari steps.
 - **Desktop and other browsers: hidden.** Desktop browsers (desktop Chrome with an install prompt
-  included) and Android browsers without `Chrome/` in the user agent that have not fired
-  `beforeinstallprompt` (Firefox, for one) skip the onboarding step and get no action in Settings.
+  included) and Android browsers without `Chrome/` in the user agent (Firefox, for one) skip the
+  onboarding step and get no action in Settings.
   In Settings the row reads "Yes" when the profile is installed and "No" when it is not.
 - **Settings.** "On your home screen" shows an Install action on a phone browser that gets one of
   the guides above, while the profile is not installed and the page is not standalone. It opens
