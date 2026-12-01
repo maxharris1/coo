@@ -72,15 +72,27 @@ const MIDDAY_NY = Date.UTC(2026, 10, 20, 17, 0);
 const MIDNIGHT_NY = Date.UTC(2026, 10, 21, 5, 0);
 let now: number;
 let atc: AtcMap;
+let taps: number;
+
+const click = (inMarker: boolean) => {
+  const target = {
+    closest: (selector: string) =>
+      inMarker && selector === ".maplibregl-marker" ? {} : null,
+  };
+  for (const fn of map().handlers.click ?? [])
+    fn({ originalEvent: { target } });
+};
 
 beforeEach(() => {
   stubBrowser(vi);
   live.clear();
   now = DEPART + 30 * 60 * 1000;
+  taps = 0;
   atc = startAtcMap({
     lib,
     container: { clientWidth: 390, clientHeight: 800 } as HTMLElement,
     nowMs: () => now,
+    onMapTap: () => taps++,
   });
 });
 
@@ -171,5 +183,17 @@ describe("startAtcMap", () => {
     atc.dispose();
     expect(live.size).toBe(0);
     expect(map().removed).toBe(true);
+  });
+
+  it("reports a tap on the map itself so the card can close", () => {
+    atc.show(VIEW, elementFor);
+    click(false);
+    expect(taps).toBe(1);
+  });
+
+  it("ignores a map click that came from tapping a marker", () => {
+    atc.show(VIEW, elementFor);
+    click(true);
+    expect(taps).toBe(0);
   });
 });

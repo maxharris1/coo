@@ -2,6 +2,7 @@ import admins from "../../config/admins.json";
 import app from "../../config/app.json";
 import badges from "../../config/badges.json";
 import breeds from "../../config/breeds.json";
+import atc from "../../config/copy/atc.json";
 import flightLog from "../../config/copy/flight-log.json";
 import legal from "../../config/copy/legal.json";
 import notifications from "../../config/copy/notifications.json";
@@ -25,7 +26,7 @@ export const config = {
   jobs,
   loft,
   quirks,
-  copy: { flightLog, legal, notifications, shop, sms },
+  copy: { atc, flightLog, legal, notifications, shop, sms },
 } as const;
 
 export type Config = typeof config;

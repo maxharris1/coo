@@ -8,16 +8,25 @@ import { useSync } from "@/components/SyncProvider";
 import { config } from "@/lib/config";
 import type { AtcView } from "@/server/services/atc/get";
 import styles from "./Atc.module.css";
-import { birdKey, loftKey, placeBird } from "./atcModel";
+import {
+  birdKey,
+  birdLabel,
+  cardFor,
+  loftKey,
+  loftLabel,
+  placeBird,
+  type AtcCard,
+} from "./atcModel";
 import { startAtcMap, type AtcMap as AtcMapHandle } from "./startAtcMap";
 import { startAtcPoll } from "./atcPoll";
 
 const UNREACHABLE = "We could not reach the loft. Try again.";
+const TICK_MS = 1000;
+const clockMs = (offsetMs: number) => Date.now() + offsetMs;
 
 type Scene = {
   view: AtcView;
   els: Map<string, HTMLDivElement>;
-  nowMs: number;
 };
 
 const keysOf = (view: AtcView) => [
@@ -28,30 +37,63 @@ const keysOf = (view: AtcView) => [
 export function AtcMap() {
   const { offsetMs } = useSync();
   const offset = useRef(offsetMs);
+  const atc = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const handle = useRef<AtcMapHandle | null>(null);
   const elements = useRef(new Map<string, HTMLDivElement>());
   const [ready, setReady] = useState(false);
   const [scene, setScene] = useState<Scene | null>(null);
   const [failed, setFailed] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(0);
+  const select = (key: string) => {
+    setNowMs(clockMs(offset.current));
+    setSelected(key);
+  };
+  const card =
+    scene && selected
+      ? cardFor(
+          scene.view,
+          selected,
+          nowMs,
+          Intl.DateTimeFormat().resolvedOptions().timeZone,
+        )
+      : null;
 
   useEffect(() => {
     offset.current = offsetMs;
   }, [offsetMs]);
 
   useEffect(() => {
+    const timer = setInterval(() => setNowMs(clockMs(offset.current)), TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
+    let corner: ResizeObserver | undefined;
     void import("maplibre-gl").then((lib) => {
       if (cancelled || !container.current) return;
       handle.current = startAtcMap({
         lib,
         container: container.current,
-        nowMs: () => Date.now() + offset.current,
+        nowMs: () => clockMs(offset.current),
+        onMapTap: () => setSelected(null),
       });
+      corner = new ResizeObserver(([entry]) =>
+        atc.current?.style.setProperty(
+          "--atc-attribution",
+          `${(entry.target as HTMLElement).offsetHeight}px`,
+        ),
+      );
+      corner.observe(
+        container.current.querySelector(".maplibregl-ctrl-bottom-right")!,
+      );
       setReady(true);
     });
     return () => {
       cancelled = true;
+      corner?.disconnect();
       handle.current?.dispose();
       handle.current = null;
     };
@@ -74,11 +116,26 @@ export function AtcMap() {
             ]),
           );
           elements.current = els;
-          setScene({ view: r.view, els, nowMs: Date.now() + offset.current });
+          setScene({ view: r.view, els });
+          setNowMs(clockMs(offset.current));
+          setSelected((key) => (key && els.has(key) ? key : null));
         },
       }),
     [],
   );
+
+  const open = card !== null;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const marker = selected ? elements.current.get(selected) : undefined;
+      setSelected(null);
+      marker?.querySelector("button")?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, selected]);
 
   useEffect(() => {
     if (!scene || !ready) return;
@@ -86,7 +143,7 @@ export function AtcMap() {
   }, [scene, ready]);
 
   return (
-    <div className={styles.atc}>
+    <div ref={atc} className={styles.atc}>
       <div ref={container} className={styles.map} />
       {failed && (
         <p role="alert" className={styles.error}>
@@ -95,33 +152,74 @@ export function AtcMap() {
       )}
       {scene?.view.lofts.map((loft) =>
         createPortal(
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src="/assets/svg/map/pin-loft.svg"
-            alt={loft.handle}
-            width={32}
-            height={40}
-            style={{ display: "block" }}
-          />,
+          <button
+            type="button"
+            className={styles.marker}
+            aria-label={loftLabel(loft.handle)}
+            onClick={() => select(loftKey(loft))}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/svg/map/pin-loft.svg"
+              alt=""
+              width={32}
+              height={40}
+              style={{ display: "block" }}
+            />
+          </button>,
           scene.els.get(loftKey(loft))!,
           loftKey(loft),
         ),
       )}
-      {scene?.view.birds.map((bird) =>
-        createPortal(
-          <Bird
-            look={bird.bird.look as Look}
-            gear={bird.bird.gear as GearId[]}
-            pose="fly"
-            animated
-            size={82}
-            flip={placeBird(bird, scene.nowMs).west}
-            title={bird.bird.name}
-          />,
-          scene.els.get(birdKey(bird))!,
-          birdKey(bird),
-        ),
-      )}
+      {scene?.view.birds.map((bird) => {
+        const key = birdKey(bird);
+        return createPortal(
+          <button
+            type="button"
+            className={styles.marker}
+            aria-label={birdLabel(bird, nowMs)}
+            onClick={() => select(key)}
+          >
+            <Bird
+              look={bird.bird.look as Look}
+              gear={bird.bird.gear as GearId[]}
+              pose="fly"
+              animated
+              size={82}
+              flip={placeBird(bird, nowMs).west}
+            />
+          </button>,
+          scene.els.get(key)!,
+          key,
+        );
+      })}
+      {card && <Card card={card} onClose={() => setSelected(null)} />}
+    </div>
+  );
+}
+
+function Card({ card, onClose }: { card: AtcCard; onClose: () => void }) {
+  const title = card.kind === "bird" ? card.name : card.handle;
+  return (
+    <div role="dialog" aria-label={title} className={styles.card}>
+      <div className={styles.cardText}>
+        <p className={styles.cardTitle}>{title}</p>
+        {card.kind === "bird" && (
+          <>
+            <p className={styles.cardLine}>{card.route}</p>
+            <p className={styles.cardLine}>{card.eta}</p>
+          </>
+        )}
+      </div>
+      <button
+        type="button"
+        className={styles.close}
+        aria-label={config.copy.atc.close}
+        onClick={onClose}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/assets/svg/icons/close.svg" alt="" width={20} height={20} />
+      </button>
     </div>
   );
 }

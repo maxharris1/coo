@@ -1,0 +1,15 @@
+{
+  "_about": "Air traffic control (/atc) tap cards and marker labels. Tokens: {sender} {receiver} handles or guest names (`nobody` stands in when the server has neither), {owner} handle, {when} a fuzzyWhen phrase, {name} bird name, {route} the route line, {handle} loft owner handle.",
+  "nobody": "someone",
+  "flightRoute": "{sender} → {receiver}",
+  "jobRoute": {
+    "out": "@{owner}, out",
+    "back": "@{owner}, home"
+  },
+  "flightEta": "Lands {when}",
+  "jobEta": "Home {when}",
+  "loftHandle": "@{handle}",
+  "birdLabel": "{name}, {route}",
+  "loftLabel": "Loft of @{handle}",
+  "close": "Close"
+}

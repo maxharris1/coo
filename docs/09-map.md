@@ -126,6 +126,23 @@ links to it, it has the full-screen chrome with a map-coloured top and no tab ba
   before it adds any marker, because a MapLibre marker picks its world copy when added and keeps
   it; a pin added first can land on the copy just off screen. After that it never refits and never follows a bird, so an admin can pan and zoom freely.
 - **No route lines, pills, speech bubbles or clouds.**
+- **Tap cards:** every marker is a button at least 44 pt square with a screen-reader label
+  (`{name}, {route}` for a bird, `Loft of @{handle}` for a loft). Tapping it, or Enter on it,
+  opens one small card pinned to the bottom of the screen above the home indicator and above
+  MapLibre's attribution control, which stays visible (the card is lifted by the control's
+  measured height, so a wrapped two-line attribution at 360 pt is cleared too); opening another
+  marker replaces it. The card and the marker labels read the local clock when the marker is
+  tapped and every second after, not the time of the last poll. The words come from `config/copy/atc.json`.
+  - A bird card shows the bird's name, the route and an ETA. A flight's route is
+    `sender → receiver`, handles as the server sends them (the guest's name when there is no
+    counterpart). A job's route is the owner's handle and `out` or `home`, from
+    `legAt(jobLegs(…))` at the local clock. The ETA is `fuzzyWhen` in the browser's time zone,
+    "Lands {when}" for a flight (`arriveAt`) and "Home {when}" for a job (`endsAt`).
+  - A loft card shows `@handle`.
+  - Escape, the card's Close button or a tap on the map (not on a marker) closes it. A card whose
+    bird or loft is gone from the next poll closes by itself.
+  - Screenshots at 390 pt from the seed world are in `docs/screenshots/998/`: the fitted view, a
+    bird card and a loft card.
 
 ## The illustrated look (proposed, not live)
 

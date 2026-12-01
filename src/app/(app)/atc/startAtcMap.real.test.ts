@@ -36,6 +36,7 @@ beforeEach(() => {
     lib: real.lib,
     container: { clientWidth: WIDTH, clientHeight: HEIGHT } as HTMLElement,
     nowMs: () => now,
+    onMapTap: () => {},
   });
 });
 
@@ -64,9 +65,9 @@ const expectMarkersOnScreen = () => {
   const els = markerElements();
   expect(els.length).toBeGreaterThan(0);
   for (const el of els) {
-    const [, x, y] = el.style.transform.match(
-      /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/,
-    )!.map(Number);
+    const [, x, y] = el.style.transform
+      .match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\)/)!
+      .map(Number);
     const box = BOX[el.key.startsWith("loft:") ? "loft" : "bird"];
     const top = box.anchor === "bottom" ? y - box.height : y - box.height / 2;
     expect(x - box.width / 2, `left of ${el.key}`).toBeGreaterThanOrEqual(0);
