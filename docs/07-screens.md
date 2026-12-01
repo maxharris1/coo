@@ -269,10 +269,13 @@ Buying gear the flock already unlocked is refused with "You already unlocked tha
 nothing.
 
 ### Earn (`/earn`)
-As drawn: the punch card with 10 stamp slots, the pay table, two odd jobs with a "Send {bird}"
-button that picks the first ready bird and lets you change it, and found objects with
-"Trade for n". After a send succeeds the app opens the job tracker (`/jobs/[id]`). A refused
-send stays on Earn and shows the reason as a toast. Each "{bird} is out on an odd job" row links
+As drawn: the punch card with 10 stamp slots, the pay table, two odd jobs each with a send
+button, and found objects with "Trade for n". The button depends on how many birds are home.
+With one, it reads "Send {name}" and sends that bird in one tap. With more than one, it reads
+"Send a bird" and opens the "Who goes?" sheet, which lists every home bird; tapping a bird sends
+it on that job, and Close or Escape shuts the sheet without sending. With none, it reads "Send",
+is disabled, and "No bird is home right now." shows under the jobs. After a send succeeds the
+app opens the job tracker (`/jobs/[id]`). A refused send stays on Earn and shows the reason as a toast. Each "{bird} is out on an odd job" row links
 to that job's tracker, and stays as text when the job id is not known. A job with a bird on it
 leaves the offers until it is done, so while both of today's jobs run Earn shows the two running
 rows and no Send button. "That's all the odd jobs for today." shows only when no jobs are left today.
