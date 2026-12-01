@@ -20,9 +20,28 @@ export const onlineStore = {
   getServerSnapshot: () => true,
 };
 
+export const BANNER_HEIGHT_VAR = "--coo-offline-banner";
+
+export function publishBannerHeight(el: HTMLElement | null) {
+  if (!el) return;
+  const body = document.body.style;
+  const publish = () =>
+    body.setProperty(
+      BANNER_HEIGHT_VAR,
+      `${el.getBoundingClientRect().height}px`,
+    );
+  publish();
+  const observer = new ResizeObserver(publish);
+  observer.observe(el);
+  return () => {
+    observer.disconnect();
+    body.removeProperty(BANNER_HEIGHT_VAR);
+  };
+}
+
 export function OfflineLine() {
   return (
-    <p role="status" className={styles.line}>
+    <p ref={publishBannerHeight} role="status" className={styles.line}>
       {OFFLINE_LINE}
     </p>
   );
