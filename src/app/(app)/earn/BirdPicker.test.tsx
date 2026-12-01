@@ -180,6 +180,12 @@ const rowsIn = (html: string) =>
 const svgOf = (row: string) => row.match(/<svg.*<\/svg>/s)?.[0];
 const labelOf = (row: string) =>
   row.match(/<button[^>]*aria-label="([^"]*)"/)?.[1];
+const readAloud = (name: string) =>
+  name
+    .replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
 const pip = (id: string, extra: Partial<PickableBird> = {}): PickableBird => ({
   id,
   name: "Pip",
@@ -283,6 +289,27 @@ describe("BirdPicker lists the home birds (ac-1)", () => {
       "Pip, looks like Gerald",
     ]);
   });
+
+  it.each([
+    ["two spaces", "Sky Blue", "Sky  Blue"],
+    ["a tab", "Sky Blue", "Sky\tBlue"],
+    ["a no-break space", "Sky Blue", "Sky\u00a0Blue"],
+    ["a line break and case", "Sky Blue", "sky\nBLUE"],
+    ["a zero-width space", "SkyBlue", "Sky\u200bBlue"],
+  ])(
+    "gives two rows distinct accessible names when their names differ only by %s",
+    (_, first, second) => {
+      const flock = [
+        pip("a", { name: first, look: "gerald" }),
+        pip("b", { name: second, look: "kevin" }),
+      ];
+      const spoken = rowsIn(markupOf(flock)).map((row, i) =>
+        readAloud(labelOf(row) ?? flock[i].name),
+      );
+      expect(spoken.every(Boolean)).toBe(true);
+      expect(new Set(spoken).size).toBe(2);
+    },
+  );
 
   it("taps a row to choose that bird without closing", async () => {
     const { rows, dispatch, onChoose, onClose } = await mountPicker();
