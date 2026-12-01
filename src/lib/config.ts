@@ -1,3 +1,4 @@
+import admins from "../../config/admins.json";
 import app from "../../config/app.json";
 import badges from "../../config/badges.json";
 import breeds from "../../config/breeds.json";
@@ -14,6 +15,7 @@ import loft from "../../config/loft.json";
 import quirks from "../../config/quirks.json";
 
 export const config = {
+  admins,
   app,
   badges,
   breeds,
