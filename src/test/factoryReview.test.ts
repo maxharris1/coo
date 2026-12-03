@@ -19,6 +19,11 @@ describe("factory.md Review prose", () => {
     expect(review).not.toMatch(/a bug a user would hit|user-hit bug/);
   });
 
+  it("keeps variant blockers blocking while review.followup_from_round is unset", () => {
+    expect(read("factory.md")).not.toMatch(/^\s*followup_from_round:/m);
+    expect(review).not.toMatch(/variant/i);
+  });
+
   it("names only checks the GitHub CI workflow runs as CI", () => {
     const ci = read(".github/workflows/ci.yml");
     const claims = review.match(/CI [^.]*\./g) ?? [];
