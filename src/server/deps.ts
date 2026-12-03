@@ -13,6 +13,7 @@ import type { Sms } from "./ports/sms";
 import type { Weather } from "./ports/weather";
 import { supabaseAuth } from "./supabase/server";
 import { testAuth } from "./testAuth";
+import { testSms } from "./testSms";
 
 export interface Deps {
   db: Db;
@@ -45,6 +46,24 @@ export function authFor(
     : supabaseAuth(jar, env);
 }
 
+type SmsEnv = Pick<
+  Env,
+  | "APP_ENV"
+  | "VERCEL_ENV"
+  | "TWILIO_ACCOUNT_SID"
+  | "TWILIO_AUTH_TOKEN"
+  | "TWILIO_FROM"
+>;
+
+export function smsFor(env: SmsEnv): Sms {
+  if (env.APP_ENV === "test") return testSms(env);
+  return twilio({
+    accountSid: env.TWILIO_ACCOUNT_SID,
+    authToken: env.TWILIO_AUTH_TOKEN,
+    from: env.TWILIO_FROM,
+  });
+}
+
 let source: ReturnType<typeof clockSource> | undefined;
 let photonFor: ReturnType<typeof photon> | undefined;
 let openMeteoFor: ReturnType<typeof openMeteo> | undefined;
@@ -64,11 +83,7 @@ export async function makeDeps(): Promise<Deps> {
       privateKey: getEnv().VAPID_PRIVATE_KEY,
     },
   });
-  sms ??= twilio({
-    accountSid: getEnv().TWILIO_ACCOUNT_SID,
-    authToken: getEnv().TWILIO_AUTH_TOKEN,
-    from: getEnv().TWILIO_FROM,
-  });
+  sms ??= smsFor(getEnv());
   return {
     db,
     clock,
