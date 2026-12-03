@@ -15,7 +15,12 @@ npm ci --no-audit --no-fund --include=dev
 playwright=./node_modules/.bin/playwright
 missing_pg=$(missing_pg_tools)
 missing_libs=false
-"$playwright" install-deps --dry-run chromium || missing_libs=true
+# Playwright counts apt's planned upgrades as missing dependencies.
+dry_run_config=$(mktemp)
+trap 'rm -f "$dry_run_config"' EXIT
+if [[ -n ${APT_CONFIG:-} ]]; then cat -- "$APT_CONFIG" >"$dry_run_config"; fi
+printf '\nAPT::Get::Upgrade "false";\n' >>"$dry_run_config"
+APT_CONFIG="$dry_run_config" "$playwright" install-deps --dry-run chromium || missing_libs=true
 
 if [[ -n $missing_pg || $missing_libs == true ]]; then
   root=()
