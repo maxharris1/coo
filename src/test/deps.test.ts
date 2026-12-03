@@ -1,7 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { authFor, makeDeps } from "@/server/deps";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { authFor, smsFor } from "@/server/deps";
+import type { Sms } from "@/server/ports/sms";
 import { toE164, type E164 } from "@/lib/phone";
 import { testDb } from "./testDb";
 import { FakeJar } from "./fakes/jar";
@@ -126,13 +127,59 @@ describe("authFor", () => {
   );
 });
 
-describe("makeDeps", () => {
+const twilioEnv = {
+  TWILIO_ACCOUNT_SID: "sid",
+  TWILIO_AUTH_TOKEN: "token",
+  TWILIO_FROM: "+15555550100",
+};
+
+async function expectTwilioSend(sms: Sms) {
+  const requests: Request[] = [];
+  vi.stubGlobal(
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push(new Request(input, init));
+      return Response.json({ sid: "SM1" }, { status: 201 });
+    },
+  );
+  await sms.send("+15555550123", "hi");
+  expect(requests.map((r) => r.url)).toEqual([
+    "https://api.twilio.com/2010-04-01/Accounts/sid/Messages.json",
+  ]);
+  expect(requests[0].headers.get("authorization")).toBe(
+    `Basic ${Buffer.from("sid:token").toString("base64")}`,
+  );
+  expect(
+    Object.fromEntries(new URLSearchParams(await requests[0].text())),
+  ).toEqual({ To: "+15555550123", From: "+15555550100", Body: "hi" });
+}
+
+describe("smsFor", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 
-  it("sends push through web-push and sms through Twilio with the details from env", async () => {
+  it("refuses a test request on Vercel production", () => {
+    vi.stubEnv("APP_ENV", "test");
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(() => smsFor({ ...twilioEnv, APP_ENV: "test" })).toThrow(
+      /test sms/i,
+    );
+  });
+
+  it.each(["development", "preview", "production"] as const)(
+    "sends through Twilio when APP_ENV is %s",
+    async (appEnv) => {
+      vi.stubEnv("APP_ENV", appEnv);
+      await expectTwilioSend(smsFor({ ...twilioEnv, APP_ENV: appEnv }));
+    },
+  );
+});
+
+describe("makeDeps", () => {
+  beforeEach(() => {
+    vi.resetModules();
     const env = {
       NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
@@ -141,14 +188,22 @@ describe("makeDeps", () => {
       NEXT_PUBLIC_VAPID_PUBLIC_KEY: "vapid-public",
       VAPID_PRIVATE_KEY: "vapid-private",
       VAPID_SUBJECT: "mailto:ops@example.com",
-      TWILIO_ACCOUNT_SID: "sid",
-      TWILIO_AUTH_TOKEN: "token",
-      TWILIO_FROM: "+15555550100",
+      ...twilioEnv,
       LINK_TOKEN_PEPPER: "pepper",
-      APP_ENV: "production",
     };
     for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+    vi.stubEnv("VERCEL_ENV", undefined);
+  });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("sends push through web-push and sms through Twilio with the details from env", async () => {
+    vi.stubEnv("APP_ENV", "production");
+    const { makeDeps } = await import("@/server/deps");
     const deps = await makeDeps();
     expect(Object.keys(deps).sort()).toEqual(KEYS);
     const sub = { endpoint: "https://push.example/x", p256dh: "k", auth: "a" };
@@ -165,25 +220,33 @@ describe("makeDeps", () => {
         },
       },
     );
+    await expectTwilioSend(deps.sms);
+  });
 
-    const requests: Request[] = [];
-    vi.stubGlobal(
-      "fetch",
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        requests.push(new Request(input, init));
-        return Response.json({ sid: "SM1" }, { status: 201 });
-      },
-    );
-    await deps.sms.send("+15555550123", "hi");
-    expect(requests.map((r) => r.url)).toEqual([
-      "https://api.twilio.com/2010-04-01/Accounts/sid/Messages.json",
-    ]);
-    expect(requests[0].headers.get("authorization")).toBe(
-      `Basic ${Buffer.from("sid:token").toString("base64")}`,
-    );
+  it("completes test SMS sends locally and logs one event per send", async () => {
+    vi.stubEnv("APP_ENV", "test");
+    const db = await testDb();
+    vi.spyOn(await import("@/server/db"), "getDb").mockReturnValue(db);
+    const fetch = vi.fn(() => {
+      throw new Error("tests must not call the network");
+    });
+    vi.stubGlobal("fetch", fetch);
+    const output = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { makeDeps } = await import("@/server/deps");
+    const deps = await makeDeps();
+
+    await expect(
+      deps.sms.send("+15555550123", "fallback text"),
+    ).resolves.toBeUndefined();
+    await expect(
+      deps.sms.send("+15555550124", "guest landing text"),
+    ).resolves.toBeUndefined();
+
+    expect(fetch).not.toHaveBeenCalled();
+    const record = { level: "info", event: "sms.stub_sent", adapter: "test" };
     expect(
-      Object.fromEntries(new URLSearchParams(await requests[0].text())),
-    ).toEqual({ To: "+15555550123", From: "+15555550100", Body: "hi" });
+      output.mock.calls.map((args) => args.map((line) => JSON.parse(line))),
+    ).toEqual([[record], [record]]);
   });
 });
 
