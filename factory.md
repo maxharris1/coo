@@ -5,11 +5,18 @@ builder:
   harness: claude
 reviewer:
   harness: codex
+routing:
+  budget: medium
 review:
   rounds:
     low: 1
     high: 3
   verify: none
+  block_on: user-impact
+  stop_on: convergence
+  pre_ready:
+    command: 'if [ -f package.json ]; then base=$(git merge-base HEAD origin/main) && npm ci --prefer-offline --no-audit --no-fund && npm run typecheck && npm run lint && npm test -- --maxWorkers=2 --changed "$base" --passWithNoTests; else echo "No package.json yet (T001 scaffolds the app). Skipping checks."; fi'
+    timeout_seconds: 300
 ship: merge
 hold:
   approver: maxharris1
@@ -43,9 +50,13 @@ qa:
 ---
 
 ## Review
-One reviewer from a different model family than the builder gives the final verdict. `review.verify` is `none`. Low-risk changes get one round; leftover minors are batched into a follow-up issue. High-risk changes get up to three rounds; I (Factory) may grant one extra round per finding, and any further round needs Max's own words.
+One reviewer from a different model family than the builder gives the verdict. `review.verify` is `none`; the reviewer reads the diff. Low-risk changes start with one round and high-risk changes with three. With `review.stop_on: convergence`, rounds then continue while each round cuts the open blocking findings to a new low, and one flat round (no new low) may still continue; the poller grants each such round itself. Two flat rounds in a row, or a flat round that carries a blocker from the round before, stop the review and ask Max, even below the cap.
 
-Check every PR against `AGENTS.md` (the packet's rules for coding agents) and the ticket's acceptance criteria. Block on:
+When a build or fix job hands off a `ready`, `orch job done` first runs `review.pre_ready` at its head under a 300-second limit: `npm ci`, `npm run typecheck`, `npm run lint`, and `npm test` for the test files that reach a file changed since the merge base with `main`. A failure or a timeout refuses the handoff. The fast gate picks tests by import graph, so a test that reads a changed file from disk (a CSS or JSON fixture, say) is not picked; the full suite in GitHub CI catches it. GitHub CI runs typecheck, lint and the full test suite on every push; the production build runs in the separate Vercel check.
+
+The blocking bar is `review.block_on: user-impact`. A reviewer REVISEs only for an unmet acceptance criterion, a failed gate (a test, check or build that fails on this head), a bug a user or the factory would hit in normal operation on a path this PR changed, or a shipped doc this PR made wrong. A problem the base already has does not block unless the PR copies it or newly reaches it. Every other finding is `[follow-up]` from round 1, and the poller parks it on one follow-up issue per PR. From round 2, a round checks the fix.
+
+Check every PR against `AGENTS.md` (the packet's rules for coding agents) and the ticket's acceptance criteria. In this repo, each of these is a failed gate or a bug a user or the factory would hit, and blocks:
 - `npm run typecheck`, `npm run lint`, `npm test` or `npm run build` failing, or a test weakened or deleted to make it pass.
 - A game number typed into code instead of imported from `config/`.
 - Any change to `src/lib/flight/engine.ts` that is not a byte-identical copy of `reference/flight-engine/flightEngine.ts`, unless the same PR regenerates the vectors and updates `docs/05-flight-engine.md`.
