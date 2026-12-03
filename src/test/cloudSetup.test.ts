@@ -15,7 +15,7 @@ describe.skipIf(
 )("Debian cloud setup", () => {
   let root: string;
   beforeAll(() => {
-    root = mkdtempSync(join(tmpdir(), "coo-qa-"));
+    root = mkdtempSync(join(tmpdir(), "cloud-setup-"));
     for (const dir of ["scripts/qa", "node_modules/.bin", "bin"]) {
       mkdirSync(join(root, dir), { recursive: true });
     }
@@ -42,19 +42,19 @@ describe.skipIf(
     `,
     );
     command("node_modules/.bin/next", "exit 0");
-    writeFileSync(join(root, "apt.conf"), 'Coo::Fixture "enabled";\n');
+    writeFileSync(join(root, "apt.conf"), 'Test::Fixture "enabled";\n');
     command(
       "bin/apt-get",
       `
       case " $* " in *" -s "*) ;; *) echo "unexpected apt install" >&2; exit 100;; esac
       upgrade=true
-      eval "$(apt-config shell fixture Coo::Fixture upgrade APT::Get::Upgrade/b)"
+      eval "$(apt-config shell fixture Test::Fixture upgrade APT::Get::Upgrade/b)"
       [ "$fixture" = enabled ]
       case "$SCENARIO" in
         error) echo 'fixture apt error' >&2; exit 100;;
         upgrade|mixed) if [ "$upgrade" = true ]; then echo 'Inst bash [1] (2)'; fi;;
       esac
-      case "$SCENARIO" in missing|mixed) echo 'Inst coo-missing-lib (1)';; esac
+      case "$SCENARIO" in missing|mixed) echo 'Inst fixture-missing-lib (1)';; esac
     `,
     );
   });
