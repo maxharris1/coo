@@ -16,7 +16,7 @@ review:
   stop_on: convergence
   pre_ready:
     command: 'if [ -f package.json ]; then base=$(git merge-base HEAD origin/main) && npm ci --prefer-offline --no-audit --no-fund && npm run typecheck && npm run lint && npm test -- --maxWorkers=2 --changed "$base" --passWithNoTests; else echo "No package.json yet (T001 scaffolds the app). Skipping checks."; fi'
-    timeout_seconds: 300
+    timeout_seconds: 600
 ship: merge
 hold:
   approver: maxharris1
