@@ -123,7 +123,7 @@ describe("GET /api/shop", () => {
       "Buy the night-vision goggles for 300 seeds?",
     );
     await deps.db.query(
-      "insert into gear_owned (user_id, gear_id, acquired_at) values ($1, 'nightgoggles', now())",
+      "insert into gear_owned (user_id, gear_id, acquired_at) values ($1, 'nightgoggles', timestamptz '2026-11-19 15:00:00+00')",
       [id],
     );
     expect((await goggleRow())?.action).toEqual({
@@ -232,7 +232,7 @@ describe("GET /api/shop", () => {
     const other = await onboarded("(555) 765-4321", "Brenda");
     await setSeeds(other.id, 1000);
     await deps.db.query(
-      "insert into gear_owned (user_id, gear_id, acquired_at) values ($1, 'goggles', now())",
+      "insert into gear_owned (user_id, gear_id, acquired_at) values ($1, 'goggles', timestamptz '2026-11-19 15:00:00+00')",
       [other.id],
     );
     await deps.db.query(

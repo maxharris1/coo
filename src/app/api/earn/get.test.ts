@@ -152,7 +152,7 @@ describe("GET /api/earn", () => {
     expect(json.found).toBeDefined();
 
     await deps.db.query(
-      "insert into gear_owned (user_id, gear_id, acquired_at) values ($1, 'party', now())",
+      "insert into gear_owned (user_id, gear_id, acquired_at) values ($1, 'party', timestamptz '2026-11-19 15:00:00+00')",
       [id],
     );
     ({ json } = await client.get({}, jar));

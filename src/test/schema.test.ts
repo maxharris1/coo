@@ -34,7 +34,7 @@ async function bird(owner: string): Promise<string> {
 function fly(birdId: string, status: string): Promise<{ id: string }> {
   return one<{ id: string }>(
     `insert into flights (kind, bird_id, owner_id, counterpart_id, from_lat, from_lon, from_label, to_lat, to_lon, to_label, status, release_at)
-     values ('delivery', $1, $2, $3, 40.73, -73.99, 'East Village', 39.95, -75.17, 'Philadelphia', $4, now()) returning id`,
+     values ('delivery', $1, $2, $3, 40.73, -73.99, 'East Village', 39.95, -75.17, 'Philadelphia', $4, timestamptz '2026-11-19 15:00:00+00') returning id`,
     [birdId, max, priya, status],
   );
 }
@@ -340,7 +340,7 @@ describe("schema", () => {
     await expect(fly(gerald, "flying")).rejects.toThrow(/duplicate|unique/);
     await expect(fly(gerald, "scheduled")).rejects.toThrow(/duplicate|unique/);
     await db.query(
-      "update flights set status = 'landed', landed_at = now() where id = $1",
+      "update flights set status = 'landed', landed_at = timestamptz '2026-11-19 15:00:00+00' where id = $1",
       [first],
     );
     await fly(gerald, "flying");
@@ -354,7 +354,7 @@ describe("schema", () => {
       ),
     ).rejects.toThrow(/check/);
     await db.query(
-      "insert into birds (owner_id, name, speed_mph, focus, navigation, status, busy_kind, busy_until) values ($1, 'Kevin', 38, 1, 2, 'busy', 'nap', now() + interval '30 minutes')",
+      "insert into birds (owner_id, name, speed_mph, focus, navigation, status, busy_kind, busy_until) values ($1, 'Kevin', 38, 1, 2, 'busy', 'nap', timestamptz '2026-11-19 15:30:00+00')",
       [max],
     );
   });

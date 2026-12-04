@@ -505,14 +505,14 @@ describe("POST /api/jobs", () => {
       await expect(
         deps.db.query(
           `insert into jobs (user_id, bird_id, job_id, pay, ends_at, dest_lat)
-           values ($1, $2, 'deli-slip', 8, now(), 1)`,
+           values ($1, $2, 'deli-slip', 8, timestamptz '2026-11-19 15:00:00+00', 1)`,
           [id, birdId],
         ),
       ).rejects.toThrow(/jobs_dest_check/);
       await expect(
         deps.db.query(
           `insert into jobs (user_id, bird_id, job_id, pay, ends_at, dest_lat, dest_lon)
-           values ($1, $2, 'deli-slip', 8, now(), 1, 2)`,
+           values ($1, $2, 'deli-slip', 8, timestamptz '2026-11-19 15:00:00+00', 1, 2)`,
           [id, birdId],
         ),
       ).rejects.toThrow(/jobs_dest_check/);

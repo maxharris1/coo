@@ -58,7 +58,7 @@ describe("GET /api/collection", () => {
 
   it("never shows Max someone else's postmarks, badges or birds met", async () => {
     await seedPriya(
-      "insert into badges (user_id, badge_id, progress, earned_at) values ($1, 'century', 1, now())",
+      "insert into badges (user_id, badge_id, progress, earned_at) values ($1, 'century', 1, timestamptz '2026-11-19 15:00:00+00')",
     );
     const { jar } = await client.signIn(MAX_PHONE);
 
