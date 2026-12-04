@@ -294,7 +294,7 @@ describe("GET /api/sync", () => {
     await db.query(
       `insert into notifications (user_id, kind, title, body, read_at) values
          ($1, 'landed', 't', 'b', null), ($1, 'landed', 't', 'b', null),
-         ($1, 'landed', 't', 'b', now()), ($2, 'landed', 't', 'b', null)`,
+         ($1, 'landed', 't', 'b', timestamptz '2026-11-19 15:00:00+00'), ($2, 'landed', 't', 'b', null)`,
       [max.id, priya.id],
     );
     await db.query(

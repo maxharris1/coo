@@ -57,7 +57,7 @@ describe("testDb tx", () => {
 
   it("parses numeric, int8, timestamptz, date and arrays the same as production", async () => {
     const [row] = await db.query<Record<string, unknown>>(
-      "select 1.5::numeric as num, 9::int8 as big, now() as ts, '2026-11-19'::date as day, array['a','b'] as arr",
+      "select 1.5::numeric as num, 9::int8 as big, timestamptz '2026-11-19 15:00:00+00' as ts, '2026-11-19'::date as day, array['a','b'] as arr",
     );
     expect(row).toEqual({
       num: 1.5,

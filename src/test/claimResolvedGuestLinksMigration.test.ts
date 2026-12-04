@@ -75,7 +75,7 @@ async function send(sender: string, recipientName: string, opts: Send = {}) {
     `insert into flights (kind, bird_id, owner_id, guest_link_id, note_id, from_lat, from_lon, from_label,
                           to_lat, to_lon, to_label, status, release_at, arrive_at, landed_at)
      values ('delivery', $1, $2, $3, $4, 40.73, -73.99, 'East Village', 39.95, -75.17, 'Rittenhouse',
-             $5, now() - interval '2 hours', now() + interval '1 hour', $6) returning id`,
+             $5, timestamptz '2026-11-19 13:00:00+00', timestamptz '2026-11-19 16:00:00+00', $6) returning id`,
     [
       bird,
       sender,
@@ -88,7 +88,7 @@ async function send(sender: string, recipientName: string, opts: Send = {}) {
   if (opts.visit)
     await pg.query(
       `insert into visits (flight_id, bird_id, guest_link_id, note_id, arrived_at, leaves_at)
-       values ($1, $2, $3, $4, now() - interval '1 hour', now() + interval '1 day')`,
+       values ($1, $2, $3, $4, timestamptz '2026-11-19 14:00:00+00', timestamptz '2099-01-01 00:00:00+00')`,
       [flight, bird, link, note],
     );
   return { link, bird, note, flight };

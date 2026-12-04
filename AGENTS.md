@@ -19,10 +19,8 @@ You are building Coo from this packet. Follow these rules on every ticket.
 - **The flight engine is ported unchanged** from `reference/flight-engine/flightEngine.ts`.
   Its test vectors must keep passing. If a rule must change, change the engine, regenerate the
   vectors and update `docs/05-flight-engine.md` in the same ticket.
-- **The server is the only authority.** Browsers never write game state and never query tables.
-  They call the API. The one exception is the Realtime subscription to `events`.
-- **Time comes from the clock module**, never `Date.now()` or `new Date()` in server code, and
-  never `now()` inside SQL written by the app. Tests and the dev panel depend on this.
+- **The server is the only authority.** Browsers call the API. Lint rejects a direct table write. See `eslint.config.mjs`. Do not query tables from the browser. The Realtime subscription to `events` is the exception.
+- **Time comes from the clock module.** Lint rejects `Date.now()`, zero-argument `new Date()`, and SQL `now()` outside `src/server/clock.ts` and `supabase/migrations`. See `eslint.config.mjs`.
 - **Every state change is one database transaction** and is safe to run twice.
   Use the claim pattern in `docs/06-api.md`.
 - **Money-like things go through `apply_seeds`** with a reason and a reference id.
