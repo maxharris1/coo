@@ -8,7 +8,10 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "qa:boot": "bash scripts/qa/boot-lane.sh",
+    "qa:doctor": "bash scripts/qa/doctor.sh",
+    "qa:recover": "bash scripts/qa/recover.sh"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
