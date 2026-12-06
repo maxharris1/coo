@@ -37,15 +37,28 @@ feeder:
   max_holders_per_path: 1
 skills: []
 qa:
-  enabled: false
+  enabled: true
   gate: report
   visual_hold: true
-  runners: [local-docker]
-  local_docker:
-    environment: qa-local
+  runners: [claude-cloud, cursor-cloud]
+  claude_cloud:
+    environment: qa-coo
+  cursor_cloud:
+    environment: qa-coo
   profile: supabase
+  verify: verify-coo
+  paths:
+    - src/**
+    - supabase/functions/**
+    - public/**
+    - assets/**
+  lanes: 1
+  setup: bash scripts/qa/cloud-setup.sh
   lane:
-    boot: npm run dev -- --hostname 127.0.0.1 --port 3000
+    boot: npm run qa:boot
+    doctor:
+      - npm run qa:doctor
+    recover: npm run qa:recover
     base_url: http://127.0.0.1:3000
 ---
 
@@ -72,7 +85,7 @@ Check every PR against `AGENTS.md` (the packet's rules for coding agents) and th
 `ship: merge` applies to PRs into `main`. On APPROVE of the covered head with green CI, squash-merge with `--match-head-commit`. Paths in `hold.paths` wait for `hold.approver`. Never push to `main` directly.
 
 ## QA
-`qa-local` uses the runner's default Playwright image unless replaced with a prepared image name (containing `:` or `/`). `profile: supabase` only labels the result comment's `env=` field: the factory starts no service for any profile. Before turning QA on, set `lane.boot` to a command that starts both the local Supabase stack and the Next.js app at `http://127.0.0.1:3000` (or point `local_docker.environment` at a prepared image containing the required CLIs), add `projects[maxharris1/coo].qa_storage` in `orch.local.yml`, and flip `qa.enabled` to `true`. `gate: report` posts the result and never gates a ship. `visual_hold: true` holds a passing UI-changing PR with screenshots or video in `awaiting-ok` until an approver posts `/ok <sha>`.
+Live App QA runs in `report` mode on the `claude-cloud` and `cursor-cloud` runners (`qa-coo` allowlist-only environments) for diffs touching `qa.paths`, using `scripts/qa/` (`npm run qa:boot`, `npm run qa:doctor`, `npm run qa:recover`) and `.claude/skills/verify-coo/`. `profile: supabase` only labels the result comment's `env=` field; `npm run qa:boot` starts local Supabase, deterministic seed data with a local SMS/Twilio stub, and Next.js at `http://127.0.0.1:3000`. `gate: report` posts results and never blocks ship; promotion to `gate: block` requires 1 real-lane proof + 3 consecutive clean runs (`maxharris1/factory#1038`). `visual_hold: true` holds a passing UI-changing PR with screenshots or video in `awaiting-ok` until an approver posts `/ok <sha>`.
 
 ## Context
 - Coo is a pigeon messenger: one Next.js (App Router, strict TypeScript) app on Vercel and one Supabase project (Auth by phone, Postgres, Realtime). The spec packet lives in the repo: `README.md`, `AGENTS.md`, `docs/`, `tickets/`, `config/`, `assets/`, `reference/`, `supabase/`. Each issue names its packet ticket (`Packet ticket: T0NN`); read that ticket and every doc under its "Read first" before coding.

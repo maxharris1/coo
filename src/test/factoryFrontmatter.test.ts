@@ -28,9 +28,16 @@ const KEY_PATHS = [
   "qa.gate",
   "qa.visual_hold",
   "qa.runners",
-  "qa.local_docker.environment",
+  "qa.claude_cloud.environment",
+  "qa.cursor_cloud.environment",
   "qa.profile",
+  "qa.verify",
+  "qa.paths",
+  "qa.lanes",
+  "qa.setup",
   "qa.lane.boot",
+  "qa.lane.doctor",
+  "qa.lane.recover",
   "qa.lane.base_url",
 ];
 
