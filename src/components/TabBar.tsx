@@ -71,12 +71,14 @@ export function TabBar() {
   return (
     <nav aria-label="Main" className={styles.bar}>
       <div className={styles.band}>
-        {TABS.map((tab) =>
-          tab.icon === null ? (
+        {TABS.map((tab) => {
+          const ariaCurrent = isCurrentTab(tab.href, path) ? "page" : undefined;
+          return tab.icon === null ? (
             <Link
               key={tab.href}
               href={tab.href}
               aria-label={tab.label}
+              aria-current={ariaCurrent}
               className={styles.send}
             >
               <svg
@@ -105,7 +107,7 @@ export function TabBar() {
             <Link
               key={tab.href}
               href={tab.href}
-              aria-current={isCurrentTab(tab.href, path) ? "page" : undefined}
+              aria-current={ariaCurrent}
               className={styles.tab}
             >
               <span className={styles.icon}>
@@ -119,8 +121,8 @@ export function TabBar() {
                 <span className="srOnly">, a bird is waiting</span>
               )}
             </Link>
-          ),
-        )}
+          );
+        })}
       </div>
     </nav>
   );

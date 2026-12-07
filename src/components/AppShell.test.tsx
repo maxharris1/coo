@@ -136,6 +136,45 @@ describe("tab bar", () => {
     expect(current("/birds/b1")).toEqual([]);
   });
 
+  it("marks Send a pigeon as the current page only on /send", () => {
+    const tabLinks = (path: string) => {
+      nav.path = path;
+      return [...bar(synced({})).matchAll(/<a\b[^>]*>/g)].map((m) => ({
+        href: m[0].match(/\bhref="([^"]+)"/)?.[1],
+        ariaLabel: m[0].match(/\baria-label="([^"]+)"/)?.[1],
+        ariaCurrent: m[0].match(/\baria-current="([^"]+)"/)?.[1],
+        hasAriaCurrent: /\baria-current\b/.test(m[0]),
+      }));
+    };
+
+    const sendRouteLinks = tabLinks("/send");
+    const sendLink = sendRouteLinks.find((link) => link.href === "/send");
+    expect(sendLink?.ariaLabel).toBe("Send a pigeon");
+    expect(sendLink?.ariaCurrent).toBe("page");
+    for (const href of ["/", "/flights", "/sill", "/shop"]) {
+      const other = sendRouteLinks.find((link) => link.href === href);
+      expect(other, href).toBeDefined();
+      expect(other?.hasAriaCurrent, href).toBe(false);
+    }
+
+    for (const path of ["/", "/flights", "/sill"]) {
+      const links = tabLinks(path);
+      const nonSendLink = links.find((link) => link.href === "/send");
+      expect(nonSendLink?.ariaLabel, path).toBe("Send a pigeon");
+      expect(nonSendLink?.hasAriaCurrent, path).toBe(false);
+      expect(
+        links
+          .filter((link) => link.ariaCurrent === "page")
+          .map((link) => link.href),
+        path,
+      ).toEqual([path]);
+      expect(
+        links.filter((link) => link.hasAriaCurrent).map((link) => link.href),
+        path,
+      ).toEqual([path]);
+    }
+  });
+
   it("gives every tab a target of at least 44 px", () => {
     const css = readFileSync(
       new URL("./TabBar.module.css", import.meta.url),
