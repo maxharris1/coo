@@ -42,13 +42,13 @@ function isLoopbackTwin(origin: string, url: URL): boolean {
   );
 }
 
-function checkOrigin(req: Request, allowLoopback: boolean): void {
+function checkOrigin(req: Request, allowLoopback: () => boolean): void {
   if (SAFE_METHODS.has(req.method)) return;
   const origin = req.headers.get("origin");
   if (origin === null) return;
   const url = new URL(req.url);
   if (origin === url.origin) return;
-  if (allowLoopback && isLoopbackTwin(origin, url)) return;
+  if (isLoopbackTwin(origin, url) && allowLoopback()) return;
   throw new AppError("forbidden", "Cross-site request refused");
 }
 
@@ -126,7 +126,7 @@ export function createJsonRoute(
         if (opts.devOnly && !devAllowed()) {
           throw new AppError("not_found", "Not found");
         }
-        checkOrigin(req, onTestLane());
+        checkOrigin(req, onTestLane);
         checkContentType(req, opts.body);
         deps = await build();
         const auth = deps.auth(jar);
