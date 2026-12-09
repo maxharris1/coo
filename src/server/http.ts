@@ -28,12 +28,28 @@ const digitFreeRequestId = () =>
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-function checkOrigin(req: Request): void {
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost"]);
+
+// Next dev builds req.url on localhost even when bound to 127.0.0.1, so the QA lane's own origin differs from it.
+function isLoopbackTwin(origin: string, url: URL): boolean {
+  const from = URL.parse(origin);
+  return (
+    from !== null &&
+    from.protocol === url.protocol &&
+    from.port === url.port &&
+    LOOPBACK_HOSTS.has(from.hostname) &&
+    LOOPBACK_HOSTS.has(url.hostname)
+  );
+}
+
+function checkOrigin(req: Request, allowLoopback: boolean): void {
   if (SAFE_METHODS.has(req.method)) return;
   const origin = req.headers.get("origin");
-  if (origin !== null && origin !== new URL(req.url).origin) {
-    throw new AppError("forbidden", "Cross-site request refused");
-  }
+  if (origin === null) return;
+  const url = new URL(req.url);
+  if (origin === url.origin) return;
+  if (allowLoopback && isLoopbackTwin(origin, url)) return;
+  throw new AppError("forbidden", "Cross-site request refused");
 }
 
 const JSON_CONTENT_TYPE = /^application\/json\s*(;|$)/i;
@@ -93,6 +109,7 @@ export function createJsonRoute(
     const env = gate.appEnv?.();
     return env !== undefined && env !== "production";
   };
+  const onTestLane = () => gate.appEnv?.() === "test";
   return function jsonRoute<
     A extends Access,
     S extends z.ZodType | undefined = undefined,
@@ -109,7 +126,7 @@ export function createJsonRoute(
         if (opts.devOnly && !devAllowed()) {
           throw new AppError("not_found", "Not found");
         }
-        checkOrigin(req);
+        checkOrigin(req, onTestLane());
         checkContentType(req, opts.body);
         deps = await build();
         const auth = deps.auth(jar);

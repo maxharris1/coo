@@ -10,6 +10,7 @@ import {
   vi,
 } from "vitest";
 import { z } from "zod";
+import { readAppEnv, type Env } from "@/env";
 import { toE164, type E164 } from "@/lib/phone";
 import { makeTestDeps } from "@/test/deps";
 import { FakeClock } from "@/test/fakes/clock";
@@ -565,6 +566,57 @@ describe("cross-site write refusal", () => {
       new NextRequest(URL_X, { headers: { origin: "https://evil.example" } }),
     );
     expect(res.status).toBe(200);
+  });
+
+  describe("on the QA lane, where Next dev sets req.url to localhost", () => {
+    const LANE_URL = "http://localhost:3117/api/auth/code";
+    const laneWrite = (
+      appEnv: () => Env["APP_ENV"] | undefined,
+      origin: string,
+    ) =>
+      createJsonRoute(testDeps, { appEnv })("public", {}, async () => ({
+        ok: true,
+      }))(new NextRequest(LANE_URL, { method: "POST", headers: { origin } }));
+    const laneEnv = () => readAppEnv({ APP_ENV: "test" });
+
+    it.each(["http://127.0.0.1:3117", "http://localhost:3117"])(
+      "allows a write from %s under APP_ENV=test",
+      async (origin) => {
+        expect((await laneWrite(laneEnv, origin)).status).toBe(200);
+      },
+    );
+
+    it.each([
+      "https://evil.example",
+      "http://127.0.0.1:3000",
+      "https://127.0.0.1:3117",
+      "http://127.0.0.1.evil.example:3117",
+      "null",
+    ])("refuses a write from %s under APP_ENV=test", async (origin) => {
+      const res = await laneWrite(laneEnv, origin);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({
+        error: { code: "forbidden" },
+      });
+    });
+
+    it.each<[string, Record<string, string>]>([
+      ["APP_ENV=production", { APP_ENV: "production" }],
+      ["APP_ENV=development", { APP_ENV: "development" }],
+      [
+        "APP_ENV=test with VERCEL_ENV=production",
+        { APP_ENV: "test", VERCEL_ENV: "production" },
+      ],
+    ])("refuses the loopback origin under %s", async (_, env) => {
+      const res = await laneWrite(
+        () => readAppEnv(env),
+        "http://127.0.0.1:3117",
+      );
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({
+        error: { code: "forbidden" },
+      });
+    });
   });
 
   it.each<[string, () => Promise<never>]>([
