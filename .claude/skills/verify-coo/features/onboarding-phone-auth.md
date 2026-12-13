@@ -29,7 +29,6 @@ The code is only valid locally in test mode. Do not send a real phone number or 
 
 ## Source paths
 
-- src/app/*/welcome/**
 - src/app/*/sign-in/**
 - src/app/*/auth.module.css
 - src/app/*/join/**
