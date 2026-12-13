@@ -7,7 +7,7 @@ Open the development map preview at `/dev/map`. Use the **Places**, **Zooms**, a
 ## Preconditions
 
 - Pass Launch and Doctor in [verify-coo](../SKILL.md). Run shared Drive at desktop 1280x800 and mobile 390x844. The map preview is read-only.
-- Use the OpenFreeMap-only asset exception in Drive. The development route requires non-production mode. It uses local `public/map/coo-day.style.json` with real remote vector tiles and glyph assets. The view matrix comes from `src/app/dev/map/qa-views.json`.
+- Use the OpenFreeMap-only asset exception in Drive. The development route requires non-production mode. It uses local `public/map/coo-day.style.json` with real remote vector tiles and glyph assets. The Places, Zooms, and Modes controls come from `src/app/dev/map/views.ts`. `src/app/dev/map/qa-views.json` feeds the style tests.
 
 ## Driving it with verify-coo
 
